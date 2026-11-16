@@ -3,3 +3,4 @@ __pycache__/
 *.png
 smoke_test.py
 .env
+!docs/assets/*.png
