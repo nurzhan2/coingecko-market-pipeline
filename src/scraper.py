@@ -32,7 +32,9 @@ COLS = {
 def make_driver(headless = True):
     opts = Options()
     opts.page_load_strategy = "eager"
-
+    opts.add_argument("--disable-dev-shm-usage")
+    opts.add_argument("--blink-settings=imagesEnabled=false")
+    
     if headless :
         opts.add_argument("--headless=new")
     opts.add_argument("--window-size=1920,1080")
