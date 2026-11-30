@@ -1,0 +1,128 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coingecko-market-pipeline"
+version = "1.0.0"
+description = "CoinGecko market data pipeline: Selenium scrape -> pandas clean -> data-quality checks -> SQLite, orchestrated by Apache Airflow, with a Kafka streaming layer and a Streamlit dashboard."
+requires-python = ">=3.12"
+authors = [{ name = "CoinGecko pipeline team" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Private :: Do Not Upload",
+]
+# Runtime dependencies are pinned in requirements.txt (Airflow must be installed
+# with its constraints file, which pip metadata cannot express).
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+# --------------------------------------------------------------------------- #
+# ruff  (linter + formatter)
+# --------------------------------------------------------------------------- #
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [
+    "venv",
+    ".venv",
+    "data",
+    "logs",
+    "airflow_home",
+    "smoke_test.py",   # local, git-ignored scratch script
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "C4",   # flake8-comprehensions
+    "PLE",  # pylint errors
+    "PLW",  # pylint warnings
+    "PLC",  # pylint conventions
+    "PLR1711", "PLR1714", "PLR5501",  # useless return / repeated equality / collapsible else-if
+]
+ignore = [
+    "E501",     # line length is enforced by the formatter; long SQL/log strings are fine
+    "PLW2901",  # loop variable overwritten - common & readable in data-cleaning loops
+    "PLC0415",  # import outside top level - used deliberately for lazy/optional imports
+                # (selenium, airflow, kafka, streamlit) so tests don't need them
+    "SIM108",   # ternary operator - not always more readable
+    "C408",     # dict(...) calls - idiomatic for plotly/matplotlib kwargs
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "PLR2004",  # magic values in asserts are fine
+    "B011",     # assert False
+]
+"dags/**" = [
+    "E402",     # sys.path tweak must precede project imports in DAG files
+    "B008",     # function calls in defaults (Airflow decorators)
+]
+"app/**" = [
+    "E402",     # sys.path tweak before imports in the Streamlit entry point
+]
+"__init__.py" = ["F401"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "tests"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
+
+# --------------------------------------------------------------------------- #
+# mypy
+# --------------------------------------------------------------------------- #
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+check_untyped_defs = true
+no_implicit_optional = true
+show_error_codes = true
+pretty = true
+exclude = ["^venv/", "^data/", "^smoke_test\\.py$"]
+
+# --------------------------------------------------------------------------- #
+# coverage  (pytest configuration lives in pytest.ini)
+# --------------------------------------------------------------------------- #
+[tool.coverage.run]
+source = ["src", "dags"]
+branch = true
+omit = [
+    "src/scraper.py",    # needs a real Chrome + network; covered manually
+    "*/__init__.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 1
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    "\\.\\.\\.",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"

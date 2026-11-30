@@ -1,0 +1,44 @@
+# VCS / editors
+.git
+.github
+.gitignore
+.vscode
+.idea
+*.swp
+
+# Python
+venv
+.venv
+__pycache__
+*.py[cod]
+*.egg-info
+build
+dist
+
+# Tool caches & reports
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+coverage.xml
+htmlcov
+
+# Local data & runtime state (data/raw is copied explicitly as a seed snapshot)
+data/clean
+data/*.db
+data/*.sqlite*
+logs
+airflow
+airflow_home
+*.log
+.env
+.env.*
+
+# Not needed in the image
+docs
+tests
+app
+smoke_test.py
+*.png
+Makefile
+docker-compose*.yml

@@ -1,0 +1,38 @@
+# Pinned direct runtime dependencies (versions taken from the project venv).
+#
+# Apache Airflow must be installed with its official constraints file, which
+# pins Airflow's own (large) transitive dependency tree to a tested set.
+# Install Airflow FIRST, then the rest of this file:
+#
+#   AIRFLOW_VERSION=3.3.2
+#   PYTHON_VERSION="$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+#   pip install "apache-airflow==${AIRFLOW_VERSION}" \
+#     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+#   pip install -r requirements.txt
+#
+# (`make install` does exactly this.) Installing this file together with
+# `--constraint` in one command can fail, because the constraints file may pin
+# pandas/numpy/selenium to different versions than the ones used here.
+
+# --- orchestration -----------------------------------------------------------
+apache-airflow==3.3.2
+pendulum==3.2.0
+
+# --- scraping ----------------------------------------------------------------
+selenium==4.51.0
+
+# --- data processing / validation --------------------------------------------
+pandas==3.0.5
+numpy==2.5.3
+pydantic==2.13.5
+pydantic-settings==2.15.0
+
+# --- analytics & charts ------------------------------------------------------
+matplotlib==3.11.2
+
+# --- streaming layer (src/streaming; also listed in requirements-streaming.txt) ---
+confluent-kafka==2.16.2
+
+# --- dashboard (app/dashboard.py) --------------------------------------------
+streamlit==1.68.0
+plotly==7.2.0

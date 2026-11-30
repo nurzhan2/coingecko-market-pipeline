@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  AIRFLOW_VERSION: "3.3.2"
+  PYTHONPATH: ${{ github.workspace }}
+  # Keep Airflow's metadata DB / logs inside the runner workspace.
+  AIRFLOW_HOME: ${{ github.workspace }}/.airflow
+  AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+  AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install ruff
+        run: |
+          RUFF_PIN=$(grep -E '^ruff==' requirements-dev.txt)
+          pip install "$RUFF_PIN"
+      - name: ruff check
+        run: ruff check --output-format=github .
+      - name: ruff format --check
+        continue-on-error: true
+        run: ruff format --check --diff .
+
+  test:
+    name: Tests + types (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install Airflow (with official constraints)
+        run: |
+          python -m pip install --upgrade pip
+          pip install "apache-airflow==${AIRFLOW_VERSION}" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${{ matrix.python-version }}.txt"
+
+      - name: Install project + dev dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: mypy
+        continue-on-error: true   # tighten once the codebase is type-clean
+        run: mypy src
+
+      - name: pytest (with coverage)
+        run: |
+          pytest -q \
+            --cov --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --junitxml=pytest-report.xml
+
+      - name: Upload test & coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-py${{ matrix.python-version }}
+          path: |
+            coverage.xml
+            pytest-report.xml
+          if-no-files-found: ignore
