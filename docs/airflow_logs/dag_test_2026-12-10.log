@@ -1,0 +1,133 @@
+2026-12-10T07:26:36.917606Z [info     ] DAG bundles loaded: dags-folder [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:304
+2026-12-10T07:26:36.939958Z [warning  ] DAG bundle example_dags is no longer found in config and has been disabled [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:411
+2026-12-10T07:26:36.948609Z [info     ] Deleted import errors for bundle example_dags which is no longer configured [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:413
+2026-12-10T07:26:36.949442Z [warning  ] DAG bundle apache-airflow-providers-common-sql-example-dags is no longer found in config and has been disabled [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:411
+2026-12-10T07:26:36.951566Z [info     ] Deleted import errors for bundle apache-airflow-providers-common-sql-example-dags which is no longer configured [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:413
+2026-12-10T07:26:36.952295Z [warning  ] DAG bundle apache-airflow-providers-standard-example-dags is no longer found in config and has been disabled [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:411
+2026-12-10T07:26:36.953982Z [info     ] Deleted import errors for bundle apache-airflow-providers-standard-example-dags which is no longer configured [airflow.dag_processing.bundles.manager.DagBundlesManager] loc=manager.py:413
+2026-12-10T07:26:36.972679Z [info     ] Filling up the DagBag from /home/user/coingecko-market-pipeline/dags [airflow.dag_processing.dagbag.BundleDagBag] loc=dagbag.py:460
+2026-12-10T07:26:36.999991Z [info     ] Bulk-writing dags to db        [airflow.serialization.definitions.dag] count=1 loc=dag.py:218
+2026-12-10T07:26:37.068688Z [info     ] get next_dagrun_info_v2        [airflow.serialization.definitions.dag] last_automated_run_info=DagRunInfo(run_after=DateTime(2026, 11, 26, 0, 0, 0, tzinfo=Timezone('UTC')), data_interval=DataInterval(start=DateTime(2026, 11, 26, 0, 0, 0, tzinfo=Timezone('UTC')), end=DateTime(2026, 11, 26, 0, 0, 0, tzinfo=Timezone('UTC'))), partition_date=None, partition_key=None) loc=dag.py:453 next_info=DagRunInfo(run_after=DateTime(2026, 12, 10, 0, 0, 0, tzinfo=Timezone('UTC')), data_interval=DataInterval(start=DateTime(2026, 12, 10, 0, 0, 0, tzinfo=Timezone('UTC')), end=DateTime(2026, 12, 10, 0, 0, 0, tzinfo=Timezone('UTC'))), partition_date=None, partition_key=None)
+2026-12-10T07:26:37.069221Z [info     ] setting next dagrun info       [airflow.models.dag] loc=dag.py:848 next_dagrun='2026-12-10 00:00:00+00:00' next_dagrun_create_after='2026-12-10 00:00:00+00:00' next_dagrun_data_interval_end='2026-12-10 00:00:00+00:00' next_dagrun_data_interval_start='2026-12-10 00:00:00+00:00' next_dagrun_partition_date=None next_dagrun_partition_key=None
+2026-12-10T07:26:37.204671Z [info     ] creating dag run               [airflow.serialization.definitions.dag] loc=dag.py:615 logical_date=DateTime(2026, 12, 10, 7, 26, 36, 326429, tzinfo=Timezone('UTC')) partition_key=None run_after=DateTime(2026, 12, 10, 7, 26, 36, 913997, tzinfo=Timezone('UTC')) run_id=manual__2026-12-10T07:26:36.913997+00:00
+2026-12-10T07:26:37.541731Z [info     ] Created dag run.               [airflow.models.dagrun] dagrun=<DagRun coingecko_market_pipeline @ 2026-12-10 07:26:36.326429+00:00: manual__2026-12-10T07:26:36.913997+00:00, state:running, queued_at: None. run_type: manual> loc=dagrun.py:2464
+2026-12-10T07:26:37.761149Z [info     ] [DAG TEST] starting task_id=scrape map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1501
+2026-12-10T07:26:37.762159Z [info     ] [DAG TEST] running task <TaskInstance: coingecko_market_pipeline.scrape manual__2026-12-10T07:26:36.913997+00:00 [TaskInstanceState.SCHEDULED] ti_id=01a25ed8-d0ca-7106-9b58-b7013438351c> [airflow.sdk.definitions.dag] loc=dag.py:1504
+2026-12-10T07:26:38.235362Z [warning  ] Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead. [py.warnings] category=StarletteDeprecationWarning filename=/home/user/coingecko-market-pipeline/venv/lib/python3.14/site-packages/fastapi/testclient.py lineno=1
+2026-12-10T07:26:46.859984Z [info     ] Task started                   [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25ed8-da18-784b-a9d2-2eb7290ff3d5 hostname=WIN-CKL475UV3E3.localdomain loc=task_instances.py:226 previous_state=queued ti_id=01a25ed8-d0ca-7106-9b58-b7013438351c
+2026-12-10T07:26:46.864017Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25ed8-da18-784b-a9d2-2eb7290ff3d5 loc=task_instances.py:254 rows_affected=1 ti_id=01a25ed8-d0ca-7106-9b58-b7013438351c
+2026-12-10T07:26:46.919923Z [info     ] Updating RenderedTaskInstanceFields [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25ed8-f679-71be-b3db-2b1c34f4457c field_count=3 loc=task_instances.py:1017 ti_id=01a25ed8-d0ca-7106-9b58-b7013438351c
+2026-12-10T07:26:46.946717Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2232
+2026-12-10T07:26:47.807152Z [info     ] [scrape] scraping 3 pages from coingecko.com [src.pipeline] loc=pipeline.py:60
+2026-12-10T07:27:08.159061Z [info     ] https://www.coingecko.com/?page=1: 100 rows rendered [src.scraper] loc=scraper.py:282
+2026-12-10T07:27:32.528864Z [info     ] market_page1: parsed 100 rows  [src.scraper] loc=scraper.py:407
+2026-12-10T07:27:46.288934Z [info     ] https://www.coingecko.com/?page=2: 100 rows rendered [src.scraper] loc=scraper.py:282
+2026-12-10T07:28:12.881992Z [info     ] market_page2: parsed 100 rows  [src.scraper] loc=scraper.py:407
+2026-12-10T07:28:40.890674Z [info     ] https://www.coingecko.com/?page=3: 100 rows rendered [src.scraper] loc=scraper.py:282
+2026-12-10T07:29:13.666332Z [info     ] market_page3: parsed 100 rows  [src.scraper] loc=scraper.py:407
+2026-12-10T07:29:13.817860Z [info     ] Scraped 300 rows from 3 pages  [src.scraper] loc=scraper.py:412
+2026-12-10T07:29:13.819941Z [info     ] ScrapeStats: pages ok=3 failed=0 | rows=300 | parse errors=0 | 146.0s [src.scraper] loc=scraper.py:413
+2026-12-10T07:29:13.823265Z [info     ] saved 300 rows to /home/user/coingecko-market-pipeline/data/raw/2026-12-10.csv [src.scraper] loc=scraper.py:429
+2026-12-10T07:29:13.823667Z [info     ] [scrape] done: 300 rows -> /home/user/coingecko-market-pipeline/data/raw/2026-12-10.csv [src.pipeline] loc=pipeline.py:63
+2026-12-10T07:29:13.824641Z [info     ] Done. Returned value was: /home/user/coingecko-market-pipeline/data/raw/2026-12-10.csv [airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator] loc=python.py:233
+2026-12-10T07:29:13.825921Z [info     ] ::group::Post Execute          [task] loc=task_runner.py:1580
+2026-12-10T07:29:13.827933Z [info     ] Pushing xcom                   [task] loc=task_runner.py:2280 ti=RuntimeTaskInstance(id=UUID('01a25ed8-d0ca-7106-9b58-b7013438351c'), task_id='scrape', dag_id='coingecko_market_pipeline', run_id='manual__2026-12-10T07:26:36.913997+00:00', try_number=1, dag_version_id=UUID('01a25ed8-d06f-722b-9e19-19f2ca182374'), map_index=-1, hostname='WIN-CKL475UV3E3.localdomain', context_carrier=None, queue='default', task=<Task(_PythonDecoratedOperator): scrape>, max_tries=2, start_date=datetime.datetime(2026, 12, 10, 7, 26, 39, 637734, tzinfo=datetime.timezone.utc), end_date=None, state=<TaskInstanceState.RUNNING: 'running'>, is_mapped=False, rendered_map_index=None, sentry_integration='')
+2026-12-10T07:29:13.953137Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-34a2-7328-8762-d9a585c8623b loc=task_instances.py:485 new_state=success rows_affected=1 ti_id=01a25ed8-d0ca-7106-9b58-b7013438351c
+2026-12-10T07:29:13.969040Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2379
+2026-12-10T07:29:13.998026Z [info     ] [DAG TEST] end task task_id=scrape map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1563
+2026-12-10T07:29:14.034653Z [info     ] [DAG TEST] starting task_id=clean map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1501
+2026-12-10T07:29:14.035809Z [info     ] [DAG TEST] running task <TaskInstance: coingecko_market_pipeline.clean manual__2026-12-10T07:26:36.913997+00:00 [TaskInstanceState.SCHEDULED] ti_id=01a25ed8-d0cb-73a0-a221-4f89f979aa67> [airflow.sdk.definitions.dag] loc=dag.py:1504
+2026-12-10T07:29:14.071894Z [info     ] Task started                   [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-353d-77b4-a600-1afc5a635140 hostname=WIN-CKL475UV3E3.localdomain loc=task_instances.py:226 previous_state=queued ti_id=01a25ed8-d0cb-73a0-a221-4f89f979aa67
+2026-12-10T07:29:14.074237Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-353d-77b4-a600-1afc5a635140 loc=task_instances.py:254 rows_affected=1 ti_id=01a25ed8-d0cb-73a0-a221-4f89f979aa67
+2026-12-10T07:29:14.194383Z [info     ] Updating RenderedTaskInstanceFields [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-35bf-7949-82ed-02d85c9f93e9 field_count=3 loc=task_instances.py:1017 ti_id=01a25ed8-d0cb-73a0-a221-4f89f979aa67
+2026-12-10T07:29:14.214908Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2232
+2026-12-10T07:29:14.249370Z [info     ] [clean] reading 300 raw rows from /home/user/coingecko-market-pipeline/data/raw/2026-12-10.csv [src.pipeline] loc=pipeline.py:70
+2026-12-10T07:29:14.318633Z [info     ] dropped 0 rows (missing key fields , bad price or duplicates) [src.cleaner] loc=cleaner.py:42
+2026-12-10T07:29:14.334821Z [info     ] cleaned 300 rows -> /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [src.cleaner] loc=cleaner.py:52
+2026-12-10T07:29:14.345718Z [info     ] [clean] done: 300 rows in, 300 rows out (0 dropped) -> /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [src.pipeline] loc=pipeline.py:73
+2026-12-10T07:29:14.346324Z [info     ] Done. Returned value was: /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator] loc=python.py:233
+2026-12-10T07:29:14.346640Z [info     ] ::group::Post Execute          [task] loc=task_runner.py:1580
+2026-12-10T07:29:14.346941Z [info     ] Pushing xcom                   [task] loc=task_runner.py:2280 ti=RuntimeTaskInstance(id=UUID('01a25ed8-d0cb-73a0-a221-4f89f979aa67'), task_id='clean', dag_id='coingecko_market_pipeline', run_id='manual__2026-12-10T07:26:36.913997+00:00', try_number=1, dag_version_id=UUID('01a25ed8-d06f-722b-9e19-19f2ca182374'), map_index=-1, hostname='WIN-CKL475UV3E3.localdomain', context_carrier=None, queue='default', task=<Task(_PythonDecoratedOperator): clean>, max_tries=2, start_date=datetime.datetime(2026, 12, 10, 7, 29, 14, 45025, tzinfo=datetime.timezone.utc), end_date=None, state=<TaskInstanceState.RUNNING: 'running'>, is_mapped=False, rendered_map_index=None, sentry_integration='')
+2026-12-10T07:29:14.410167Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-368b-7912-ba23-251fc96d7e19 loc=task_instances.py:485 new_state=success rows_affected=1 ti_id=01a25ed8-d0cb-73a0-a221-4f89f979aa67
+2026-12-10T07:29:14.432139Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2379
+2026-12-10T07:29:14.448868Z [info     ] [DAG TEST] end task task_id=clean map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1563
+2026-12-10T07:29:14.481778Z [info     ] [DAG TEST] starting task_id=validate map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1501
+2026-12-10T07:29:14.482620Z [info     ] [DAG TEST] running task <TaskInstance: coingecko_market_pipeline.validate manual__2026-12-10T07:26:36.913997+00:00 [TaskInstanceState.SCHEDULED] ti_id=01a25ed8-d0cc-7889-b08b-cbb43fea3228> [airflow.sdk.definitions.dag] loc=dag.py:1504
+2026-12-10T07:29:14.521116Z [info     ] Task started                   [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-36fc-77b2-a1f7-4482705030b4 hostname=WIN-CKL475UV3E3.localdomain loc=task_instances.py:226 previous_state=queued ti_id=01a25ed8-d0cc-7889-b08b-cbb43fea3228
+2026-12-10T07:29:14.523159Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-36fc-77b2-a1f7-4482705030b4 loc=task_instances.py:254 rows_affected=1 ti_id=01a25ed8-d0cc-7889-b08b-cbb43fea3228
+2026-12-10T07:29:14.596008Z [info     ] Updating RenderedTaskInstanceFields [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-3756-787a-9d44-cf48ef84b1fa field_count=3 loc=task_instances.py:1017 ti_id=01a25ed8-d0cc-7889-b08b-cbb43fea3228
+2026-12-10T07:29:14.620623Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2232
+2026-12-10T07:29:14.622717Z [info     ] [validate] checking /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [src.pipeline] loc=pipeline.py:79
+2026-12-10T07:29:14.656274Z [info     ] [validate] stored 4 quality results for run airflow__manual__2026-12-10T07:26:36.913997+00:00 [src.pipeline] loc=pipeline.py:201
+2026-12-10T07:29:14.669817Z [info     ] data quality report for /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv:
+  rows: 300
+  ranks: 1..306 (6 gaps)
+  rows with market_cap: 100.0%
+  null counts: none
+  duplicates: slug=0 rank=0
+  non-positive prices: 0
+  hard failures: 0, warnings: 2
+  WARN: 1 rows where market_cap > fdv
+  WARN: 6 missing ranks between 1 and 306: [132, 208, 214, 262, 286, 294]
+  result: PASSED [src.quality] loc=quality.py:227
+2026-12-10T07:29:14.670296Z [warning  ] quality warning: 1 rows where market_cap > fdv [src.quality] loc=quality.py:229
+2026-12-10T07:29:14.670807Z [warning  ] quality warning: 6 missing ranks between 1 and 306: [132, 208, 214, 262, 286, 294] [src.quality] loc=quality.py:229
+2026-12-10T07:29:14.671137Z [info     ] data quality is ok: 300 rows (2 warnings) in /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [src.quality] loc=quality.py:232
+2026-12-10T07:29:14.671716Z [info     ] [validate] passed: /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [src.pipeline] loc=pipeline.py:84
+2026-12-10T07:29:14.672146Z [info     ] Done. Returned value was: /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv [airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator] loc=python.py:233
+2026-12-10T07:29:14.672430Z [info     ] ::group::Post Execute          [task] loc=task_runner.py:1580
+2026-12-10T07:29:14.672785Z [info     ] Pushing xcom                   [task] loc=task_runner.py:2280 ti=RuntimeTaskInstance(id=UUID('01a25ed8-d0cc-7889-b08b-cbb43fea3228'), task_id='validate', dag_id='coingecko_market_pipeline', run_id='manual__2026-12-10T07:26:36.913997+00:00', try_number=1, dag_version_id=UUID('01a25ed8-d06f-722b-9e19-19f2ca182374'), map_index=-1, hostname='WIN-CKL475UV3E3.localdomain', context_carrier=None, queue='default', task=<Task(_PythonDecoratedOperator): validate>, max_tries=2, start_date=datetime.datetime(2026, 12, 10, 7, 29, 14, 491984, tzinfo=datetime.timezone.utc), end_date=None, state=<TaskInstanceState.RUNNING: 'running'>, is_mapped=False, rendered_map_index=None, sentry_integration='')
+2026-12-10T07:29:14.722425Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-37ca-72b5-82d2-65c70e7f37df loc=task_instances.py:485 new_state=success rows_affected=1 ti_id=01a25ed8-d0cc-7889-b08b-cbb43fea3228
+2026-12-10T07:29:14.735009Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2379
+2026-12-10T07:29:14.745510Z [info     ] [DAG TEST] end task task_id=validate map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1563
+2026-12-10T07:29:14.763840Z [info     ] [DAG TEST] starting task_id=load map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1501
+2026-12-10T07:29:14.764157Z [info     ] [DAG TEST] running task <TaskInstance: coingecko_market_pipeline.load manual__2026-12-10T07:26:36.913997+00:00 [TaskInstanceState.SCHEDULED] ti_id=01a25ed8-d0cd-736d-a744-f6755a813d72> [airflow.sdk.definitions.dag] loc=dag.py:1504
+2026-12-10T07:29:14.800280Z [info     ] Task started                   [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-3815-7a1f-936a-004db191663c hostname=WIN-CKL475UV3E3.localdomain loc=task_instances.py:226 previous_state=queued ti_id=01a25ed8-d0cd-736d-a744-f6755a813d72
+2026-12-10T07:29:14.802568Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-3815-7a1f-936a-004db191663c loc=task_instances.py:254 rows_affected=1 ti_id=01a25ed8-d0cd-736d-a744-f6755a813d72
+2026-12-10T07:29:14.880767Z [info     ] Updating RenderedTaskInstanceFields [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-386a-7b96-8bdd-86b234a1f805 field_count=3 loc=task_instances.py:1017 ti_id=01a25ed8-d0cd-736d-a744-f6755a813d72
+2026-12-10T07:29:14.903684Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2232
+2026-12-10T07:29:14.923273Z [info     ] [load] upserting 300 rows from /home/user/coingecko-market-pipeline/data/clean/2026-12-10.csv into /home/user/coingecko-market-pipeline/data/output.db [src.pipeline] loc=pipeline.py:92
+2026-12-10T07:29:14.967860Z [info     ] loaded 300 rows, market_snapshots total: 600 [src.loader] loc=loader.py:288
+2026-12-10T07:29:14.974453Z [info     ] [load] done: market_snapshots 600 -> 600 rows (0 new, 300 updated in place) [src.pipeline] loc=pipeline.py:95
+2026-12-10T07:29:14.975085Z [info     ] Done. Returned value was: /home/user/coingecko-market-pipeline/data/output.db [airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator] loc=python.py:233
+2026-12-10T07:29:14.975498Z [info     ] ::group::Post Execute          [task] loc=task_runner.py:1580
+2026-12-10T07:29:14.975825Z [info     ] Pushing xcom                   [task] loc=task_runner.py:2280 ti=RuntimeTaskInstance(id=UUID('01a25ed8-d0cd-736d-a744-f6755a813d72'), task_id='load', dag_id='coingecko_market_pipeline', run_id='manual__2026-12-10T07:26:36.913997+00:00', try_number=1, dag_version_id=UUID('01a25ed8-d06f-722b-9e19-19f2ca182374'), map_index=-1, hostname='WIN-CKL475UV3E3.localdomain', context_carrier=None, queue='default', task=<Task(_PythonDecoratedOperator): load>, max_tries=2, start_date=datetime.datetime(2026, 12, 10, 7, 29, 14, 772125, tzinfo=datetime.timezone.utc), end_date=None, state=<TaskInstanceState.RUNNING: 'running'>, is_mapped=False, rendered_map_index=None, sentry_integration='')
+2026-12-10T07:29:15.032294Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-38fd-73b4-973f-2e313fd0801c loc=task_instances.py:485 new_state=success rows_affected=1 ti_id=01a25ed8-d0cd-736d-a744-f6755a813d72
+2026-12-10T07:29:15.045129Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2379
+2026-12-10T07:29:15.055483Z [info     ] [DAG TEST] end task task_id=load map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1563
+2026-12-10T07:29:15.068933Z [info     ] [DAG TEST] starting task_id=report map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1501
+2026-12-10T07:29:15.069287Z [info     ] [DAG TEST] running task <TaskInstance: coingecko_market_pipeline.report manual__2026-12-10T07:26:36.913997+00:00 [TaskInstanceState.SCHEDULED] ti_id=01a25ed8-d0ce-7926-8f44-e4e26dadf67b> [airflow.sdk.definitions.dag] loc=dag.py:1504
+2026-12-10T07:29:15.100584Z [info     ] Task started                   [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-3945-726d-8a4a-a2a3f4d11f46 hostname=WIN-CKL475UV3E3.localdomain loc=task_instances.py:226 previous_state=queued ti_id=01a25ed8-d0ce-7926-8f44-e4e26dadf67b
+2026-12-10T07:29:15.102849Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-3945-726d-8a4a-a2a3f4d11f46 loc=task_instances.py:254 rows_affected=1 ti_id=01a25ed8-d0ce-7926-8f44-e4e26dadf67b
+2026-12-10T07:29:15.253952Z [info     ] Updating RenderedTaskInstanceFields [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-39e7-78d5-8ec1-b0bc90534bfb field_count=3 loc=task_instances.py:1017 ti_id=01a25ed8-d0ce-7926-8f44-e4e26dadf67b
+2026-12-10T07:29:15.267290Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2232
+2026-12-10T07:29:15.271788Z [info     ] [report]
+================================================================
+PIPELINE REPORT  db=/home/user/coingecko-market-pipeline/data/output.db
+================================================================
+total market_snapshots rows: 600   distinct coins: 314
+snapshots per date (2 dates):
+  2026-11-26: 300 rows
+  2026-12-10: 300 rows
+top 5 by market cap on 2026-12-10:
+  #1    Bitcoin                BTC      price=   48,530.3600  mcap=$    976.42B
+  #2    Ethereum               ETH      price=    1,483.6368  mcap=$    181.46B
+  #3    Tether                 USDT     price=        0.9997  mcap=$    171.84B
+  #4    USDC                   USDC     price=        0.9998  mcap=$     69.91B
+  #5    BNB                    BNB      price=      449.7762  mcap=$     59.17B
+top 5 gainers 24h on 2026-12-10:
+  #44   Bitway                 BTW      price=      2.408815  24h=  +24.90%
+  #234  Pons                   PONS     price=      0.141286  24h=  +22.96%
+  #101  Provenance Blockchain  HASH     price=      0.006502  24h=  +15.05%
+  #122  Kite                   KITE     price=      0.112913  24h=  +14.60%
+  #56   Venice Token           VVV      price=     25.468373  24h=  +12.87%
+================================================================ [src.pipeline] loc=pipeline.py:171
+2026-12-10T07:29:15.289628Z [info     ] Done. Returned value was: {'total_rows': 600, 'latest_date': '2026-12-10', 'run_id': 'airflow__manual__2026-12-10T07:26:36.913997+00:00'} [airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator] loc=python.py:233
+2026-12-10T07:29:15.290103Z [info     ] ::group::Post Execute          [task] loc=task_runner.py:1580
+2026-12-10T07:29:15.290464Z [info     ] Pushing xcom                   [task] loc=task_runner.py:2280 ti=RuntimeTaskInstance(id=UUID('01a25ed8-d0ce-7926-8f44-e4e26dadf67b'), task_id='report', dag_id='coingecko_market_pipeline', run_id='manual__2026-12-10T07:26:36.913997+00:00', try_number=1, dag_version_id=UUID('01a25ed8-d06f-722b-9e19-19f2ca182374'), map_index=-1, hostname='WIN-CKL475UV3E3.localdomain', context_carrier=None, queue='default', task=<Task(_PythonDecoratedOperator): report>, max_tries=2, start_date=datetime.datetime(2026, 12, 10, 7, 29, 15, 77304, tzinfo=datetime.timezone.utc), end_date=None, state=<TaskInstanceState.RUNNING: 'running'>, is_mapped=False, rendered_map_index=None, sentry_integration='')
+2026-12-10T07:29:15.363922Z [info     ] Task instance state updated    [airflow.api_fastapi.execution_api.routes.task_instances] correlation_id=01a25edb-3a43-7b54-9fbc-d18f898b9b31 loc=task_instances.py:485 new_state=success rows_affected=1 ti_id=01a25ed8-d0ce-7926-8f44-e4e26dadf67b
+2026-12-10T07:29:15.379061Z [info     ] ::endgroup::                   [task] loc=task_runner.py:2379
+2026-12-10T07:29:15.390527Z [info     ] [DAG TEST] end task task_id=report map_index=-1 [airflow.sdk.definitions.dag] loc=dag.py:1563
+2026-12-10T07:29:15.395367Z [info     ] Marking run <DagRun coingecko_market_pipeline @ 2026-12-10 07:26:36.326429+00:00: manual__2026-12-10T07:26:36.913997+00:00, state:running, queued_at: None. run_type: manual> successful [airflow.models.dagrun.DagRun] loc=dagrun.py:1249
+2026-12-10T07:29:15.397024Z [info     ] DagRun Finished: dag_id=coingecko_market_pipeline, logical_date=2026-12-10 07:26:36.326429+00:00, run_id=manual__2026-12-10T07:26:36.913997+00:00, run_start_date=2026-12-10 07:26:36.326429+00:00, run_end_date=2026-12-10 07:29:15.395680+00:00, run_duration=159.069251, state=success, run_type=manual, data_interval_start=2026-12-10 07:26:36.326429+00:00, data_interval_end=2026-12-10 07:26:36.326429+00:00, [airflow.models.dagrun.DagRun] loc=dagrun.py:1315
+DAG RUN STATE: success
