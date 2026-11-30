@@ -1,0 +1,105 @@
+# Kafka streaming layer for the CoinGecko pipeline.
+#
+#   docker compose up -d          # broker + topic-init + Kafka UI
+#   docker compose ps             # kafka should be "healthy", kafka-init "exited (0)"
+#   open http://localhost:8085    # Kafka UI (8080 is Airflow's)
+#   docker compose down           # stop (add -v to also delete the stored events)
+#
+# Single broker in KRaft mode: Kafka 4.x stores cluster metadata in its own Raft quorum,
+# so there is no ZooKeeper. This one node is both "controller" (metadata) and "broker"
+# (data). Fine for a project/demo; production uses 3+ nodes and replication factor 3.
+
+name: coingecko-streaming
+
+services:
+  kafka:
+    image: apache/kafka:4.3.2
+    container_name: coingecko-kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"   # EXTERNAL listener for clients on the host / WSL
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Fixed cluster id: storage is formatted once with it and reused from the volume.
+      CLUSTER_ID: MVBYWDFwRqufYGv8C4-64w
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Two client listeners, because a client connects to whatever address the broker
+      # ADVERTISES back to it after the first contact:
+      #   INTERNAL  kafka:29092     -> other containers on the compose network (Kafka UI, Airflow)
+      #   EXTERNAL  localhost:9092  -> producer/consumer run from WSL or Windows
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Internal topics (consumer offsets, transactions, share groups) default to RF=3,
+      # impossible with one broker -> 1.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      # Topics are created deliberately (kafka-init / src.streaming.admin), never by a typo.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Start a new consumer group immediately instead of waiting 3 s for more members.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      # Healthy = the broker answers an API request on its internal listener.
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  # One-shot: creates the topics, then exits 0. --if-not-exists makes it idempotent,
+  # so it is safe on every `docker compose up`. Same layout as src/streaming/admin.py.
+  kafka-init:
+    image: apache/kafka:4.3.2
+    container_name: coingecko-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        KT="/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092"
+        $$KT --create --if-not-exists --topic coingecko.market.raw --partitions 3 --replication-factor 1 \
+             --config retention.ms=604800000 --config cleanup.policy=delete
+        $$KT --create --if-not-exists --topic coingecko.market.dlq --partitions 1 --replication-factor 1 \
+             --config retention.ms=2592000000 --config cleanup.policy=delete
+        $$KT --describe --topic coingecko.market.raw
+        $$KT --describe --topic coingecko.market.dlq
+    restart: "no"
+
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    container_name: coingecko-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8085:8080"   # host 8085 -> container 8080 (host 8080 is used by Airflow)
+    environment:
+      KAFKA_CLUSTERS_0_NAME: coingecko-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  kafka-data:   # named volume: events and offsets survive `docker compose down`
+
+networks:
+  default:
+    name: coingecko-net   # fixed name so an Airflow compose project can join it as external
