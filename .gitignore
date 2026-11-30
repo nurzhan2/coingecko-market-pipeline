@@ -1,6 +1,11 @@
 venv/
 __pycache__/
+.pytest_cache/
 *.png
 smoke_test.py
 .env
+*.db-wal
+*.db-shm
+data/debug/
 !docs/assets/*.png
+!docs/charts/*.png
