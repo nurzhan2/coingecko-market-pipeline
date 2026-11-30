@@ -9,3 +9,4 @@ smoke_test.py
 data/debug/
 !docs/assets/*.png
 !docs/charts/*.png
+.coveragenhtmlcov/n.mypy_cache/n.ruff_cache/n
