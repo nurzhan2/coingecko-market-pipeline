@@ -1,0 +1,27 @@
+[2026-12-11 05:06:53 UTC] INFO    airflow.dag_processing.bundles.manager.DagBundlesManager: DAG bundles loaded: dags-folder
+[2026-12-11 05:06:53 UTC] INFO    airflow.dag_processing.dagbag.BundleDagBag: Filling up the DagBag from /home/user/coingecko-market-pipeline/dags/coingecko_dag.py
+[2026-12-11 05:06:53 UTC] INFO    task: Worker startup parse complete
+[2026-12-11 05:06:54 UTC] INFO    src.pipeline: [report]
+================================================================
+PIPELINE REPORT  db=/home/user/coingecko-market-pipeline/data/output.db
+================================================================
+total market_snapshots rows: 900   distinct coins: 318
+snapshots per date (3 dates):
+  2026-11-26: 300 rows
+  2026-12-10: 300 rows
+  2026-12-11: 300 rows
+top 5 by market cap on 2026-12-11:
+  #1    Bitcoin                BTC      price=   46,751.7108  mcap=$    941.01B
+  #2    Ethereum               ETH      price=    1,452.7494  mcap=$    177.70B
+  #3    Tether                 USDT     price=        0.9994  mcap=$    171.78B
+  #4    USDC                   USDC     price=        0.9997  mcap=$     69.54B
+  #5    BNB                    BNB      price=      442.5837  mcap=$     58.22B
+top 5 gainers 24h on 2026-12-11:
+  #31   Bitway                 BTW      price=      3.449792  24h=  +50.30%
+  #221  Ritual                 RITUAL   price=      0.056261  24h=  +32.19%
+  #256  TAGGER                 TAG      price=      0.000744  24h=  +23.89%
+  #302  FIGHT                  FIGHT    price=      0.031992  24h=  +18.04%
+  #162  Cap                    CAP      price=      0.102758  24h=  +10.99%
+================================================================
+[2026-12-11 05:06:54 UTC] INFO    airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator: Done. Returned value was: {'total_rows': 900, 'latest_date': '2026-12-11', 'run_id': 'airflow__scheduled__2026-12-11T00:00:00+00:00'}
+[2026-12-11 05:06:54 UTC] INFO    task: Pushing xcom

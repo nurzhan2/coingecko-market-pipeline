@@ -1,0 +1,9 @@
+[2026-12-11 05:06:43 UTC] INFO    airflow.dag_processing.bundles.manager.DagBundlesManager: DAG bundles loaded: dags-folder
+[2026-12-11 05:06:43 UTC] INFO    airflow.dag_processing.dagbag.BundleDagBag: Filling up the DagBag from /home/user/coingecko-market-pipeline/dags/coingecko_dag.py
+[2026-12-11 05:06:43 UTC] INFO    task: Worker startup parse complete
+[2026-12-11 05:06:46 UTC] INFO    src.pipeline: [clean] reading 300 raw rows from /home/user/coingecko-market-pipeline/data/raw/2026-12-11.csv
+[2026-12-11 05:06:46 UTC] INFO    src.cleaner: dropped 0 rows (missing key fields , bad price or duplicates)
+[2026-12-11 05:06:46 UTC] INFO    src.cleaner: cleaned 300 rows -> /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:46 UTC] INFO    src.pipeline: [clean] done: 300 rows in, 300 rows out (0 dropped) -> /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:46 UTC] INFO    airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator: Done. Returned value was: /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:46 UTC] INFO    task: Pushing xcom

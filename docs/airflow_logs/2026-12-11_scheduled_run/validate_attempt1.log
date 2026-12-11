@@ -1,0 +1,22 @@
+[2026-12-11 05:06:48 UTC] INFO    airflow.dag_processing.bundles.manager.DagBundlesManager: DAG bundles loaded: dags-folder
+[2026-12-11 05:06:48 UTC] INFO    airflow.dag_processing.dagbag.BundleDagBag: Filling up the DagBag from /home/user/coingecko-market-pipeline/dags/coingecko_dag.py
+[2026-12-11 05:06:48 UTC] INFO    task: Worker startup parse complete
+[2026-12-11 05:06:49 UTC] INFO    src.pipeline: [validate] checking /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:49 UTC] INFO    src.pipeline: [validate] stored 4 quality results for run airflow__scheduled__2026-12-11T00:00:00+00:00
+[2026-12-11 05:06:49 UTC] INFO    src.quality: data quality report for /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv:
+  rows: 300
+  ranks: 1..305 (5 gaps)
+  rows with market_cap: 100.0%
+  null counts: none
+  duplicates: slug=0 rank=0
+  non-positive prices: 0
+  hard failures: 0, warnings: 2
+  WARN: 1 rows where market_cap > fdv
+  WARN: 5 missing ranks between 1 and 305: [131, 205, 212, 261, 290]
+  result: PASSED
+[2026-12-11 05:06:49 UTC] WARNING src.quality: quality warning: 1 rows where market_cap > fdv
+[2026-12-11 05:06:49 UTC] WARNING src.quality: quality warning: 5 missing ranks between 1 and 305: [131, 205, 212, 261, 290]
+[2026-12-11 05:06:49 UTC] INFO    src.quality: data quality is ok: 300 rows (2 warnings) in /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:49 UTC] INFO    src.pipeline: [validate] passed: /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:49 UTC] INFO    airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator: Done. Returned value was: /home/user/coingecko-market-pipeline/data/clean/2026-12-11.csv
+[2026-12-11 05:06:49 UTC] INFO    task: Pushing xcom
