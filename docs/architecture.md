@@ -1,6 +1,6 @@
 # Architecture: CoinGecko market pipeline
 
-Status as of 2026-12-10. This document describes the code that is in the repository. Anything marked **planned** was not in the tree when this was written.
+This document describes the code that is in the repository (version 1.1.0, see `CHANGELOG.md`).
 
 ## 1. Context
 
@@ -56,19 +56,19 @@ flowchart LR
 | Component | File(s) | State |
 |---|---|---|
 | Scraper | `src/scraper.py` | implemented: `Browser` context manager, per-page retry with backoff, scroll and stable-count waits, debug dumps |
-| Categories scraper | `src/categories_scraper.py` → `data/raw/categories_<date>.csv` | implemented; **not wired into the DAG or CLI** (run as `python -m src.categories_scraper`) |
+| Categories scraper | `src/categories_scraper.py` → `data/raw/categories_<date>.csv` | implemented, but **not wired into the DAG or CLI** (run as `python -m src.categories_scraper`). Cloudflare blocks `/en/categories` in headless Chrome, so it does not produce data today |
 | Cleaner | `src/cleaner.py` (`clean`, `clean_categories`) | implemented |
 | Quality gate | `src/quality.py` | implemented |
 | Loader | `src/loader.py`, `sql/schema.sql`, `sql/views.sql` | implemented |
 | CLI runner | `src/pipeline.py` | implemented |
 | DAG | `dags/coingecko_dag.py` | implemented |
-| Streaming | `src/streaming/{config,schemas,producer,consumer,admin}.py` | implemented |
+| Streaming | `src/streaming/{config,schemas,producer,consumer,admin}.py` | implemented; tested with in-memory fakes only (a live run needs Docker) |
 | Kafka infra | `docker-compose.yml` | implemented: single KRaft broker `apache/kafka:4.3.2`, one-shot `kafka-init` that creates the topics, Kafka UI on `:8085` |
 | Analytics | `src/analytics.py`, `docs/charts/`, `sql/queries.sql` | implemented |
 | Dashboard | `app/db.py` (read-only data access), `app/dashboard.py` (Streamlit + Plotly; tabs Overview / Market / Coin explorer / Categories / Pipeline & data quality) | implemented |
 | Packaging | `requirements*.txt`, `pyproject.toml`, `Makefile`, `Dockerfile` | implemented |
-| Config / logging | `src/config.py`, `.env.example`, `src/logging_config.py` | implemented. `get_settings()` is used by `pipeline`, `loader` and `quality`; `setup_logging()` and `bind_run_id()` by the CLI and the DAG. Scraper, cleaner, streaming and dashboard still have their own env/constants ([ADR-0006](adr/0006-config-via-environment.md)) |
-| Tests | `tests/` | implemented (pytest, no network or Chrome) |
+| Config / logging | `src/config.py`, `.env.example`, `src/logging_config.py` | implemented. `get_settings()` (`CG_*` env vars, `.env`) is the single source of defaults for `scraper`, `cleaner`, `quality`, `loader`, `pipeline`, `app/db.py` and `streaming/config.py`; a few module-specific overrides remain ([ADR-0006](adr/0006-config-via-environment.md)). `setup_logging()` and `bind_run_id()` are used by the CLI and the DAG |
+| Tests | `tests/` | 153 tests (`python -m pytest -q`); no network, Chrome or Kafka broker needed |
 
 ## 3. Data flow
 
@@ -78,15 +78,15 @@ flowchart LR
 | (categories) | `categories_scraper.scrape_categories` → `cleaner.run_categories` → `loader.run_categories` | `/en/categories?page=N` | `data/raw/categories_<date>.csv` → `data/clean/categories_<date>.csv` → `categories`, `category_snapshots`, `coin_categories` | Manual entry points only (not in the DAG). |
 | clean | `pipeline.step_clean` → `cleaner.run` | raw CSV | `data/clean/<same name>.csv` | Collapses whitespace in `name`, upper-cases `symbol`, lower-cases `slug`, uses `to_numeric(errors="coerce")`, nullable `Int64` rank, UTC `scraped_at`, derives `snapshot_date`. Drops rows with null slug/price/rank or price ≤ 0, and dedups by slug (best rank wins). |
 | validate | `pipeline.step_validate` → `quality.check`, `quality.to_results`, `loader.save_quality_results`, `quality.validate` | clean CSV | same path (pass-through) or `ValueError`; rows in `quality_results` | Hard rules fail the run; soft rules are logged as warnings. Check results are stored *before* the gate raises, so failed runs keep their evidence. |
-| load | `pipeline.step_load` → `loader.run` | clean CSV | `data/output.db` | `connect` (FK on, 30 s busy timeout), then `init_db` (schema + views, WAL, `user_version=2`), then `load` (one transaction). |
+| load | `pipeline.step_load` → `loader.run` | clean CSV | `data/output.db` | `connect` (FK on, 30 s busy timeout), then `init_db` (schema + views, WAL, `user_version=2`), then `load(df, conn, replace_day=True)` (one transaction): upsert, then delete that day's rows for coins not in the file, so a same-day re-scrape leaves exactly the new 300. |
 | report | `pipeline.step_report` → `summarize` | database (read-only URI) | log block plus dict (XCom) | Fails if the database is missing or empty. |
 
 In Airflow, steps exchange **file paths** (strings) through XCom, never data frames. The final `report` task returns `{"total_rows", "latest_date", "run_id"}`.
 
-**Audit trail.** Every run writes one row to `pipeline_runs`; `v_run_history` makes it readable.
+**Audit trail.** Every run (CLI or DAG) writes one row to `pipeline_runs` and its check results to `quality_results`; `v_run_history` makes them readable.
 
 - **CLI** (`pipeline.run`): `run_id` is `cli__<UTC ts>__<uuid8>`. It calls `start_run` first, then `finish_run('success' | 'failed', rows_raw, rows_clean, rows_loaded, error)` in `try/except`.
-- **DAG**: `run_id` is `airflow__<Airflow run_id>`, which stays the same across retries. `scrape` calls `start_run`, `validate` stores the quality results, `report` calls `finish_run('success', rows_loaded)`, and `on_failure_callback` marks the run `failed` with the exception.
+- **DAG**: `run_id` is `airflow__<Airflow run_id>` (for example `airflow__scheduled__2026-12-11T00:00:00+00:00`), which stays the same across retries. `scrape` calls `start_run`, `validate` stores the quality results, `report` calls `finish_run('success', rows_raw, rows_clean, rows_loaded)` for the latest day, and `on_failure_callback` (`_mark_failed`) marks the run `failed` with the exception.
 - **Logs**: every line carries the `run_id` (`logging_config.RunIdFilter`), so you can grep all lines of one run.
 
 ## 4. Data model
@@ -185,18 +185,18 @@ erDiagram
 
 | Failure | Mechanism | Where |
 |---|---|---|
-| Page load hangs | `page_load_strategy="eager"`, `set_page_load_timeout(30)`. `TimeoutException` is caught and the scraper carries on to check what loaded. | `scraper.make_driver`, `open_url` |
-| Cloudflare interstitial | `wait_for_cloudflare`: `WebDriverWait(30)` until the title no longer contains "Just a moment", otherwise raises `CloudflareBlocked` (retryable) | `scraper.wait_for_cloudflare` |
+| Page load hangs | `page_load_strategy="eager"`, `set_page_load_timeout(30)` (`CG_PAGE_TIMEOUT_S`). `TimeoutException` is caught and the scraper carries on to check what loaded. | `scraper.make_driver`, `open_url` |
+| Cloudflare interstitial | `wait_for_cloudflare`: `WebDriverWait(30)` (`CG_PAGE_TIMEOUT_S`) until the title no longer contains "Just a moment", otherwise raises `CloudflareBlocked` (retryable) | `scraper.wait_for_cloudflare` |
 | Table not rendered or lazily hydrated | explicit wait until ≥ 100 `table tbody tr` rows; `scroll_to_bottom` one viewport at a time; `wait_for_stable_count` until the row count is unchanged 3 polls in a row | `scraper.open_url` |
-| Transient browser or network error | `run_with_retry`: 3 attempts per page, backoff 5 s, 10 s; restarts a dead driver; `save_debug` screenshot and HTML per failed attempt | `scraper.run_with_retry` |
+| Transient browser or network error | `run_with_retry`: 4 attempts per page (first try + `CG_MAX_RETRIES=3` retries), backoff 5 s, 10 s, 20 s; restarts a dead driver; `save_debug` screenshot and HTML per failed attempt | `scraper.run_with_retry` |
 | One malformed row | skipped and counted in `ScrapeStats.parse_errors` | `scraper.parse_rows` |
 | Whole scrape empty | `RuntimeError`, so the Airflow task fails and is retried | `scraper.scrape` |
 | Browser leak | `Browser` context manager always calls `quit()` | `scraper.Browser` |
-| Transient failure of any task | Airflow `retries=2`, `retry_delay=5 min`; the `scrape` task has `execution_timeout=10 min` | `dags/coingecko_dag.py` |
+| Transient failure of any task | Airflow `retries=2`, `retry_delay=5 min`; the `scrape` task has `execution_timeout=20 min` (longer than the scraper's own retry budget). On 2026-11-26 the scrape failed twice with browser timeouts and succeeded on the third attempt (`docs/airflow_logs/2026-11-26_scheduled_run/`) | `dags/coingecko_dag.py` |
 | Bad data | quality gate raises `ValueError` before the load, so nothing bad reaches the database | `quality.validate` |
 | Bad data that slips through | DB `CHECK`s (`price > 0`, `rank > 0`, enum-like `IN (...)`), `NOT NULL`, FKs (`PRAGMA foreign_keys=ON`) | `sql/schema.sql` |
 | Partial write | `with conn:` (one transaction per load: commit or rollback); DDL migration wrapped in `BEGIN…COMMIT` | `loader.load`, `loader.init_db` |
-| Re-run or retry of the same day | upsert on `(coin_id, snapshot_date)`, so rows are updated in place and never duplicated | `loader.SNAPSHOT_UPSERT` |
+| Re-run or retry of the same day | upsert on `(coin_id, snapshot_date)`, so rows are updated in place and never duplicated. The CSV/Airflow path also passes `replace_day=True`: a coin that dropped out of the top 300 since the earlier scrape is deleted from that day. The Kafka consumer keeps `replace_day=False`, because it loads one day in several micro-batches | `loader.SNAPSHOT_UPSERT`, `loader.load`, `loader.run` |
 | Concurrent reader/writer | WAL journal mode; 30 s busy timeout for the writer; dashboard and report open the database read-only (`mode=ro`) | `loader.init_db`, `app/db.py`, `pipeline.summarize` |
 | Newer DB than code | `init_db` refuses when `user_version > SCHEMA_VERSION` | `loader.init_db` |
 | Audit | `pipeline_runs` (upsert on `run_id`, so an Airflow retry resets the row) and `quality_results` (replaced per run). Written by `pipeline.run` (CLI) and by the DAG tasks plus `on_failure_callback` (`_mark_failed`). | `src/loader.py`, `src/pipeline.py`, `dags/coingecko_dag.py` |
@@ -210,13 +210,15 @@ erDiagram
 - **Schedule:** `@daily` (cron `0 0 * * *`, UTC), `start_date=2026-11-26`, `catchup=False` (no backfill of missed days), DAG id `coingecko_market_pipeline`, tags `coingecko`, `selenium`, `sqlite`. The DAG has `doc_md` documentation that shows in the UI.
 - **Airflow setup (dev machine):** Airflow 3.3.2, `AIRFLOW_HOME=~/airflow`, `LocalExecutor`, metadata DB SQLite (`~/airflow/airflow.db`). `dags_folder` must point at this repo's `dags/` (for example `AIRFLOW__CORE__DAGS_FOLDER=/home/user/coingecko-market-pipeline/dags`).
 - **Logs:** Airflow task logs go to `~/airflow/logs/dag_id=coingecko_market_pipeline/run_id=<run>/task_id=<task>/attempt=<n>.log` and are also visible in the UI. Every step logs with a `[scrape]`, `[clean]`, `[validate]`, `[load]` or `[report]` prefix, row counts in and out, and the full quality report. The CLI logs to stderr through `logging_config.setup_logging()`. The format is `%(asctime)s %(levelname)-8s [%(run_id)s] %(name)s: %(message)s`, or one JSON object per line with `CG_LOG_JSON=true`. Inside Airflow, `setup_logging()` only adds the `run_id` filter and keeps Airflow's handlers, so logs stay in the UI.
+- **Evidence of real runs:** readable copies of the task logs are in `docs/airflow_logs/`: `2026-12-11_scheduled_run/` (run `scheduled__2026-12-11T00:00:00+00:00`, started by the scheduler, all 5 tasks succeeded), `2026-11-26_scheduled_run/` (4 tasks at that time; `scrape` failed twice with browser timeouts and succeeded on attempt 3) and `dag_test_2026-12-10.log`. Screenshots of the 2026-11-26 run are in `docs/assets/`. The database holds 3 daily snapshots (2026-11-26, 2026-12-10, 2026-12-11), 300 coins each, 900 rows in `market_snapshots`.
 - **Run history:** `sqlite3 -header -column data/output.db "SELECT * FROM v_run_history;"`, or the "Pipeline & data quality" tab of the dashboard.
 - **Manual run:** `python -m src.pipeline [--skip-scrape] [--raw PATH] [--db PATH] [--pages N]`. Exit code 1 on `ValueError` or `FileNotFoundError`.
 - **Other entry points:** `python -m src.loader --init [db]`, `python -m src.loader --categories <csv>`, `python -m src.quality <clean.csv>`, `python -m src.categories_scraper`, `python -m src.analytics [--db] [--out]`, `sqlite3 -header -column data/output.db < sql/queries.sql`.
-- **Dashboard:** `streamlit run app/dashboard.py` (`make dashboard`). It opens the database read-only, and `COINGECKO_DB` overrides the path.
-- **Streaming:** `docker compose up -d` (`make kafka-up`; Kafka UI at http://localhost:8085), `python -m src.streaming.admin` (create topics), `python -m src.streaming.producer --from-csv data/raw/<date>.csv | --scrape`, `python -m src.streaming.consumer [--idle-timeout S] [--max-messages N] [--db PATH]`. Broker settings come from `KAFKA_*` environment variables (`src/streaming/config.py`).
-- **Configuration:** environment variables, see `.env.example` and [ADR-0006](adr/0006-config-via-environment.md).
-- **Tests:** `pytest` (`pytest.ini`: `testpaths=tests`, `pythonpath=.`). Tests never launch Chrome or touch the network. DAG tests are skipped if Airflow is not installed.
+- **Dashboard:** `streamlit run app/dashboard.py` (`make dashboard`). It opens the database read-only at `CG_DB_PATH`; `COINGECKO_DB` is still accepted as a dashboard-only override.
+- **Streaming:** `docker compose up -d` (`make kafka-up`; Kafka UI at http://localhost:8085), `python -m src.streaming.admin` (create topics), `python -m src.streaming.producer --from-csv data/raw/<date>.csv | --scrape`, `python -m src.streaming.consumer [--idle-timeout S] [--max-messages N] [--db PATH]`. Defaults come from `CG_KAFKA__*` (`src/config.py`); the short `KAFKA_*` names override them (`src/streaming/config.py`, see `docs/kafka.md`).
+- **Configuration:** `CG_*` environment variables or a `.env` file, see `.env.example` and [ADR-0006](adr/0006-config-via-environment.md).
+- **Tests:** `python -m pytest -q` (`pytest.ini`: `testpaths=tests`, `pythonpath=.`), 153 tests. They never launch Chrome, touch the network or need a Kafka broker. DAG tests are skipped if Airflow is not installed.
+- **Platform:** Airflow does not run natively on Windows; use WSL, Linux, macOS or Docker. The CLI, tests and dashboard run anywhere Python 3.12+ runs.
 
 ## 7. Trade-offs and what changes at scale
 

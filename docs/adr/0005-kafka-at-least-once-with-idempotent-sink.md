@@ -39,6 +39,7 @@ Replication factor is 1 (single local broker).
 - Micro-batches: flush at `batch_size` messages or after `batch_timeout_s`.
 - Per batch, in strict order: (1) deserialize and validate, setting invalid messages aside as DLQ records; (2) `cleaner.clean()` per `scraped_at` group, then `loader.load()` in **one SQLite transaction**; (3) publish dead letters and wait for acks; (4) **commit offsets**.
 - If the process dies before step 4, the batch is redelivered (at-least-once). Redelivery is harmless because the sink is the idempotent upsert on `(coin_id, snapshot_date)` (ADR-0002). The result is effectively-once.
+- The consumer calls `loader.load()` with the default `replace_day=False`. A micro-batch holds only part of a day, so deleting "coins not in this batch" would wipe the rest of the day. Replace-day is used only by the batch path, where one CSV is the complete day.
 - `sqlite3.OperationalError` (for example "database is locked" while the DAG writes) is retried with exponential backoff (3 attempts). Other DB errors stop the consumer **without** committing.
 - Poison messages go to the DLQ, and their offsets are committed together with the good ones, so a partition never blocks.
 - SIGINT/SIGTERM handlers give a graceful stop. `--max-messages` and `--idle-timeout` are there for demos and tests.
@@ -51,6 +52,7 @@ Replication factor is 1 (single local broker).
 - (−) At-least-once means some work is repeated after a crash. That is fine for this sink, but not safe for non-idempotent side effects (for example sending alerts).
 - (−) This path runs `cleaner.clean()` but **not** the batch quality gate (`quality.validate`). Row-level validity comes from the pydantic schema and the DB `CHECK`s, while batch-level rules (≥ 200 rows, unique ranks) do not apply to a stream.
 - (−) Single broker, RF=1: no fault tolerance. This is a demo setup.
+- (−) The layer is verified with in-memory fakes only (`tests/streaming/`). A live run needs Docker (`docker compose up -d`).
 - (−) Two writers (DAG and consumer) share one SQLite file. WAL and the busy timeout make that work, but writes are serialized.
 
 ## Alternatives considered

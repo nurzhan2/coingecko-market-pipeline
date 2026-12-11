@@ -4,11 +4,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-11
 
-### Planned
-- Read the scraper, cleaner, streaming and dashboard settings from `src/config.get_settings()` (today they use their own environment variables or constants; see ADR-0006).
-- Orchestrate the categories scrape/clean/load in the DAG.
+### Fixed
+- A second scrape on the same day left 301 rows for that day: a coin that had dropped out of the top 300 stayed in `market_snapshots`. `loader.load(df, conn, replace_day=False)` gained the `replace_day` flag; `loader.run()` (CLI and Airflow path) passes `replace_day=True`, so after the upsert the rows of that `snapshot_date` whose coin is not in the clean CSV are deleted in the same transaction. Still no duplicates. The Kafka consumer keeps `replace_day=False`, because it loads one day in several micro-batches. New tests `test_rescrape_same_day_replaces_the_day` and `test_default_load_keeps_other_rows_of_the_day`.
+
+### Changed
+- **Configuration has a single source of truth:** `src/config.py` (`CG_*` env vars, `.env`) now supplies the defaults for `src/scraper.py` (`ScraperConfig.from_env`: pages, headless, timeout, delay, retries, base URL, user agent), `src/cleaner.py` (`data_dir`), `app/db.py` (`db_path`) and `src/streaming/config.py` (`CG_KAFKA__*`), in addition to `loader`, `quality` and `pipeline`. Remaining module-specific overrides: `CG_PAGE_LOAD_TIMEOUT`, `CG_WAIT_TIMEOUT`, `CG_BACKOFF` (scraper), the short `KAFKA_*` names (streaming) and `COINGECKO_DB` (dashboard). See ADR-0006.
+  - Side effects: `CG_MAX_RETRIES` now counts retries, so the scraper makes 4 attempts per page by default (was 3); the delay between pages is `CG_SLEEP_BETWEEN_PAGES_S` (`CG_PAGE_DELAY` is no longer read); the streaming CLIs default to a batch size of 100 (`CG_KAFKA__BATCH_SIZE`, was 500).
+- The `scrape` task's `execution_timeout` is 20 minutes (was 10), longer than the scraper's own retry budget.
+- **Install split:** `requirements.txt` now holds everything except Airflow and works on Windows, macOS and Linux. Airflow moved to `requirements-airflow.txt` and is installed with its official constraints file. `requirements-dev.txt` includes `requirements.txt`. `make install` installs Airflow (after checking that a constraints file exists for the venv's Python) and the dev tools; `make install-core` installs everything except Airflow.
+- **CI:** Airflow is installed from `requirements-airflow.txt`, `pip check` runs after the install, `mypy` is no longer allowed to fail, a DAG import check runs `airflow dags list` / `list-import-errors`, and a new Windows job installs `requirements.txt` without Airflow, runs the tests and an offline pipeline run.
+- Airflow screenshots in `docs/assets/` renamed to `airflow_2026-11-26_*.png`.
+- `docs/architecture.md`, the ADRs, `docs/kafka.md`, `docs/dev-setup.md` and `sql/README_schema.md` updated to match the code.
+
+### Added
+- Readable Airflow task logs in `docs/airflow_logs/`: `2026-12-11_scheduled_run/` (the scheduler started `scheduled__2026-12-11T00:00:00+00:00` on its own; all 5 tasks succeeded), `2026-11-26_scheduled_run/` (`scrape` failed twice with browser timeouts and succeeded on attempt 3; the DAG had 4 tasks then) and `dag_test_2026-12-10.log`.
+- Third daily snapshot, 2026-12-11 (`data/raw/`, `data/clean/`, `data/output.db`): the database now holds 3 days × 300 coins = 900 rows in `market_snapshots`.
+- Test suite: 153 tests (`python -m pytest -q`), still without network, Chrome or a Kafka broker.
+
+### Known limitations
+- The categories scraper is implemented but Cloudflare blocks `/en/categories` in headless Chrome, and it is not wired into the DAG.
+- The Kafka layer is tested only with in-memory fakes; a live run needs Docker.
+- Airflow does not run natively on Windows (use WSL, Linux, macOS or Docker).
 
 ## [1.0.0] - 2026-12-10
 
@@ -59,7 +77,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Packaging:** `requirements.txt`, `requirements-dev.txt`, `requirements-streaming.txt`, a `Makefile` (`install`, `test`, `run`, `run-offline`, `airflow`, `kafka-up`, `dashboard`, …) and a multi-stage `Dockerfile` with Chrome.
 - **Central configuration** `src/config.py` (pydantic-settings, `CG_` prefix, `.env` support, validation) and `.env.example`. Used by `pipeline`, `loader` and `quality` (`CG_MIN_ROWS`, `CG_PAGES`, paths).
 - **Logging setup** `src/logging_config.py`: console or JSON output, `run_id` correlation, keeps Airflow's handlers. Called by the CLI and the DAG tasks.
-- **Test suite** `tests/` (150+ tests collected on 2026-12-10): cleaner, quality, loader, pipeline, DAG structure, config, logging, and streaming (`tests/streaming/`: schemas, producer, consumer with fakes). It runs without network, Chrome or a Kafka broker.
+- **Test suite** `tests/` (153 tests as of 1.1.0): cleaner, quality, loader, pipeline, DAG structure, config, logging, and streaming (`tests/streaming/`: schemas, producer, consumer with fakes). It runs without network, Chrome or a Kafka broker.
 - Tooling configuration: `pyproject.toml` (ruff, mypy, coverage), `pytest.ini`, `.pre-commit-config.yaml`, `.editorconfig`, and GitHub Actions CI `.github/workflows/ci.yml` (ruff lint and format check, mypy, pytest).
 - Documentation: `docs/architecture.md`, ADRs `docs/adr/0001`–`0006`, `docs/DEFENSE.md`, and this changelog.
 

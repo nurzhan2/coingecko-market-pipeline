@@ -6,6 +6,12 @@ group turns them into the same SQLite rows. Both paths share `cleaner.clean()` a
 `loader.load()`, so they produce identical tables (this is checked by
 `test_stream_and_batch_paths_store_identical_rows`).
 
+One difference: the batch path loads a complete day per CSV and calls
+`loader.load(..., replace_day=True)`, which also deletes that day's rows for coins that
+are no longer in the file. The consumer keeps the default `replace_day=False`, because it
+loads one day in several micro-batches; deleting "coins not in this batch" would wipe the
+rest of the day.
+
 ## Architecture
 
 ```mermaid
@@ -32,7 +38,7 @@ flowchart LR
 | File | Role |
 |---|---|
 | `docker-compose.yml` | Kafka 4.3.2 (KRaft, no ZooKeeper), one-shot `kafka-init` that creates the topics, Kafka UI on 8085 |
-| `src/streaming/config.py` | All settings from env vars (`KAFKA_BOOTSTRAP_SERVERS`, topics, group id, batch size/timeout) |
+| `src/streaming/config.py` | `StreamingSettings`: broker, topics, group id, batch size/timeout (see [Configuration](#configuration)) |
 | `src/streaming/schemas.py` | Message contract: `Envelope` (event_id, event_type, schema_version, produced_at, source) + `MarketTick` payload |
 | `src/streaming/producer.py` | `publish_rows(rows)` - validate, key by slug, count delivery reports, flush |
 | `src/streaming/consumer.py` | Micro-batching consumer, DLQ, manual commits, graceful shutdown |
@@ -103,12 +109,37 @@ consumers in the wrong order.
 
 ## Micro-batching
 
-The consumer flushes a batch when it has `KAFKA_BATCH_SIZE` (500) messages **or** its
-first message is `KAFKA_BATCH_TIMEOUT_S` (5 s) old. One transaction and one offset commit
+The consumer flushes a batch when it has `batch_size` messages (default 100) **or** its
+first message is `batch_timeout_s` old (default 5 s). One transaction and one offset commit
 per batch instead of per message gives much higher throughput; the timeout bounds the
 latency when traffic is low. `cleaner.clean()` deduplicates by slug, so the consumer
 cleans each scrape (`scraped_at`) separately - otherwise a batch with two days of the
 same coin would drop one day.
+
+## Configuration
+
+`StreamingSettings.from_env()` (used by the producer, consumer and admin CLIs) builds the
+settings in this order, last one wins:
+
+1. defaults from the central settings `src/config.py`, i.e. `CG_KAFKA__*` environment
+   variables or `.env`, else the built-in defaults;
+2. the short `KAFKA_*` names, which override them;
+3. consumer CLI flags `--batch-size`, `--batch-timeout`, `--bootstrap-servers`.
+
+| Setting | Central variable | Override | Default |
+|---|---|---|---|
+| broker | `CG_KAFKA__BOOTSTRAP_SERVERS` | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` |
+| raw topic | `CG_KAFKA__RAW_TOPIC` | `KAFKA_RAW_TOPIC` | `coingecko.market.raw` |
+| DLQ topic | `CG_KAFKA__DLQ_TOPIC` | `KAFKA_DLQ_TOPIC` | `coingecko.market.dlq` |
+| group id | `CG_KAFKA__GROUP_ID` | `KAFKA_GROUP_ID` | `sqlite-loader` |
+| batch size | `CG_KAFKA__BATCH_SIZE` | `KAFKA_BATCH_SIZE` | `100` |
+| batch timeout | `CG_KAFKA__BATCH_TIMEOUT_S` | `KAFKA_BATCH_TIMEOUT_S` | `5.0` s |
+| client id | none | `KAFKA_CLIENT_ID` | `coingecko-pipeline` |
+| producer flush timeout | none | `KAFKA_FLUSH_TIMEOUT_S` | `30.0` s |
+
+(The `StreamingSettings` dataclass itself has `batch_size=500`; that value applies only
+when the class is built directly or `from_env()` is given an explicit mapping, as the
+tests do. The CLIs get 100 from the central settings.)
 
 ## Graceful shutdown
 
@@ -154,12 +185,15 @@ venv/bin/python -m src.streaming.consumer --idle-timeout 5
 docker compose down        # keep data;  docker compose down -v  to wipe the volume
 ```
 
-From another container (e.g. Airflow in Docker) use `KAFKA_BOOTSTRAP_SERVERS=kafka:29092`
+From another container (e.g. Airflow in Docker) use `CG_KAFKA__BOOTSTRAP_SERVERS=kafka:29092`
+(or `KAFKA_BOOTSTRAP_SERVERS`)
 and attach it to the external network `coingecko-net`. The broker has two listeners
 because a client connects to the address the broker *advertises*: `localhost:9092` for
 the host, `kafka:29092` inside the Docker network.
 
 Tests (no broker needed, fakes only): `venv/bin/python -m pytest tests/streaming -q`.
+The streaming layer has been verified only with these in-memory fakes; a live run needs
+Docker as shown above.
 
 ## Likely defense questions
 

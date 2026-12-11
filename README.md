@@ -1,150 +1,203 @@
 # CoinGecko Market Pipeline
 
-End-to-end data pipeline **from website to database**: scrapes the JavaScript-rendered
-market table of [coingecko.com](https://www.coingecko.com) with Selenium, cleans and
-validates the data, loads it into SQLite and runs every day with Apache Airflow.
-An optional Kafka path streams the same records through a broker into the same database.
+Final project for **Data Collection and Preparation** (KBTU) — Nurzhan Kalmurat, individual project.
 
-Final project for *Data Collection and Preparation* (KBTU). Author: Nurzhan Kalmurat.
+A data pipeline **from a website to a database**: it scrapes the JavaScript-rendered market
+table of [coingecko.com](https://www.coingecko.com) with Selenium, cleans and validates the
+data with pandas, stores it in a SQLite table, and runs once a day with Apache Airflow.
 
+```mermaid
+flowchart LR
+    W[coingecko.com<br/>JS table + Cloudflare] -->|Selenium, headless Chrome| R[data/raw/DATE.csv]
+    R -->|pandas| C[data/clean/DATE.csv]
+    C --> Q{quality gate<br/>≥ 200 rows, unique,<br/>price > 0}
+    Q -->|pass| DB[(SQLite<br/>data/output.db)]
+    Q -->|fail| X[run stops]
+    A[Apache Airflow @daily<br/>scrape → clean → validate → load → report] -.orchestrates.-> R
 ```
- CoinGecko (JS-rendered, Cloudflare)          Apache Airflow  @daily, retries=2
-            │                     ┌──────────────────────────────────────────────┐
-            ▼                     │ scrape ─► clean ─► validate ─► load ─► report │
-  Selenium headless Chrome        └──────────────────────────────────────────────┘
-            │                                  │            │          │
-   data/raw/YYYY-MM-DD.csv ─► data/clean/…csv ─┘   quality gate   SQLite data/output.db
-            │                                                   (tables + views + audit)
-            └─► Kafka producer ─► topic (3 partitions) ─► consumer group ─┘   │
-                                         └─► DLQ                              ▼
-                                                       analytics charts · Streamlit dashboard
-```
+
+## Assignment requirements → where they are met
+
+| Requirement | Where |
+|---|---|
+| Dynamic (JavaScript-rendered) website | coingecko.com — the market table is built by JavaScript and protected by a Cloudflare check ([why](#website)) |
+| Scraping with Selenium / Playwright | [`src/scraper.py`](src/scraper.py) — Selenium + headless Chrome, explicit waits, scrolling |
+| Proper handling of dynamic content | wait for the Cloudflare check, `WebDriverWait` until 100 rows are rendered, scroll for lazy rows, retries with backoff |
+| Cleaning: duplicates, missing values, text normalization, type conversions | [`src/cleaner.py`](src/cleaner.py) |
+| ≥ 200 records after cleaning | 300 coins per day; enforced by [`src/quality.py`](src/quality.py) (the run fails below 200) |
+| SQLite3 database with a clear schema | [`sql/schema.sql`](sql/schema.sql) → [`data/output.db`](data/output.db) |
+| Insert the cleaned dataset | [`src/loader.py`](src/loader.py) — idempotent upsert, no duplicates on re-runs |
+| Airflow DAG, no more than once per day | [`dags/coingecko_dag.py`](dags/coingecko_dag.py) — `schedule="@daily"`, `catchup=False` |
+| DAG includes scraping → cleaning → loading | tasks `scrape → clean → validate → load → report` |
+| Logging and retries | every task logs rows in/out and file paths; `retries=2`, `retry_delay=5 min` |
+| At least one successful run, logs prove it | [`docs/airflow_logs/`](docs/airflow_logs/) and screenshots in [`docs/assets/`](docs/assets/) ([details](#proof-that-the-pipeline-ran)) |
+| Table creation script | [`sql/schema.sql`](sql/schema.sql) (applied by `src/loader.py`) |
+| Report and slides | [`docs/report/`](docs/report/), [`docs/slides/`](docs/slides/) |
 
 ## Website
 
-**CoinGecko** lists ~17 000 crypto assets. The market table is rendered by JavaScript,
-paginated (`?page=N`, 100 coins per page) and protected by a Cloudflare check, so plain
-`requests` + HTML parsing gets no data. The pipeline collects the **top 300 coins** per day:
-rank, name, symbol, slug, price, 1h/24h/7d/30d change, 24h volume, market cap and FDV.
+**CoinGecko** lists the prices of thousands of cryptocurrencies. The market table is rendered
+in the browser by JavaScript, split into pages of 100 coins (`?page=N`) and protected by a
+Cloudflare check, so a plain `requests` call returns no table. The pipeline collects the
+**top 300 coins every day** (3 pages): rank, name, symbol, slug, price, 1h / 24h / 7d / 30d
+change, 24h volume, market cap and fully diluted valuation (FDV).
 
-## What is inside
+## Quick start — 5 minutes, any OS, no Airflow
 
-| Layer | Files | Highlights |
-|---|---|---|
-| Scraping | `src/scraper.py`, `src/categories_scraper.py` | headless Chrome, explicit waits, Cloudflare wait, scroll-to-bottom for lazy rows, stable-row-count check, numbers from `data-sort` attributes, per-page retries with exponential backoff, driver restart, debug screenshot + HTML on failure |
-| Cleaning | `src/cleaner.py` | whitespace/text normalization, upper-case symbols, numeric coercion, timestamps to UTC, drop rows without key fields or with price ≤ 0, de-duplicate by slug keeping the best rank, `snapshot_date` |
-| Data quality | `src/quality.py` | **hard rules** fail the run (≥ 200 rows, unique slug, unique rank, price > 0); **soft rules** are warnings (rank gaps, zero volume, market-cap coverage, FDV < market cap, extreme moves) |
-| Storage | `sql/schema.sql`, `sql/views.sql`, `src/loader.py` | normalized schema (`coins`, `market_snapshots`, categories, `pipeline_runs`, `quality_results`), CHECK constraints, foreign keys, indexes, **idempotent upsert** on `(coin_id, snapshot_date)`, schema version via `PRAGMA user_version`, WAL; views with window functions (`LAG`, `ROW_NUMBER`) |
-| Orchestration | `dags/coingecko_dag.py` | Airflow 3 TaskFlow DAG, `@daily`, `catchup=False`, 2 retries, 10-min scrape timeout, failure callback, every run audited in SQLite |
-| Streaming | `src/streaming/`, `docker-compose.yml` | Kafka (KRaft) producer keyed by coin slug, consumer group with manual offset commits **after** the DB write (at-least-once + idempotent sink), dead-letter topic |
-| Analytics | `sql/queries.sql`, `src/analytics.py`, `app/dashboard.py` | 10 analytical SQL queries, 8 charts in `docs/charts/`, Streamlit dashboard |
-| Engineering | `src/config.py`, `src/logging_config.py`, `tests/`, `pyproject.toml`, `Makefile`, `Dockerfile`, `.github/workflows/ci.yml` | typed settings from `CG_*` env vars, structured logs with `run_id`, 150+ pytest tests, ruff + mypy, CI |
-
-```
-├── dags/coingecko_dag.py        Airflow DAG
-├── src/                         scraper · cleaner · quality · loader · pipeline · analytics · config · streaming/
-├── sql/                         schema.sql · views.sql · queries.sql · README_schema.md
-├── app/                         Streamlit dashboard
-├── tests/                       unit, integration and DAG-integrity tests
-├── data/                        raw/ · clean/ · output.db   (real snapshots)
-└── docs/                        architecture, ADRs, charts, Airflow screenshots and logs, report, slides
-```
-
-## Quick start
-
-Requirements: Linux/WSL, Python 3.12+, Google Chrome (for scraping).
+The repository already contains real scraped data, so the pipeline and the tests run without
+Chrome or internet. Requires **Python 3.12+**.
 
 ```bash
-python -m venv venv && source venv/bin/activate
-make install            # Airflow with its constraints file + runtime and dev dependencies
-make test               # 150+ tests, no network needed
+git clone https://github.com/nurzhan2/coingecko-market-pipeline.git
+cd coingecko-market-pipeline
+python -m venv venv
+source venv/bin/activate            # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+
+python -m pytest -q                 # all tests (the Airflow DAG test is skipped if Airflow is not installed)
+python -m src.pipeline --skip-scrape --raw data/raw/2026-12-11.csv   # clean -> validate -> load -> report
 ```
 
-### Run the scraping
+Expected end of the pipeline output:
+
+```
+[validate] passed
+[load] done: market_snapshots 900 -> 900 rows (0 new, 300 updated in place)
+PIPELINE REPORT ...
+snapshots per date (3 dates):
+  2026-11-26: 300 rows
+  2026-12-10: 300 rows
+  2026-12-11: 300 rows
+pipeline finished successfully
+```
+
+`0 new` shows that loading the same day again does not create duplicates.
+
+### Look at the SQLite table
 
 ```bash
-python -m src.scraper                       # scrape 3 pages -> data/raw/YYYY-MM-DD.csv
-CG_PAGES=5 CG_HEADLESS=0 python -m src.scraper   # settings come from CG_* env vars (see .env.example)
+sqlite3 -header -column data/output.db "SELECT snapshot_date, COUNT(*) AS coins FROM market_snapshots GROUP BY snapshot_date;"
+sqlite3 -header -column data/output.db "SELECT rank, name, symbol, ROUND(price, 2) AS price FROM v_latest_market ORDER BY rank LIMIT 10;"
 ```
 
-### Run the whole pipeline without Airflow
+(No `sqlite3` CLI? `python -c "import sqlite3; print(sqlite3.connect('data/output.db').execute('SELECT * FROM v_latest_market LIMIT 5').fetchall())"`)
+
+## Run the scraping
+
+Needs Google Chrome installed (Selenium downloads the matching driver automatically).
 
 ```bash
-make run                # scrape -> clean -> validate -> load -> report
-make run-offline        # same, from the newest data/raw/*.csv (no Chrome)
-python -m src.pipeline --skip-scrape --raw data/raw/2026-11-26.csv
+python -m src.scraper                           # 3 pages -> data/raw/YYYY-MM-DD.csv (~2-3 min)
+CG_PAGES=1 CG_HEADLESS=0 python -m src.scraper  # 1 page with a visible browser window
+python -m src.pipeline                          # scrape + clean + validate + load + report
 ```
 
-### Run Airflow
+On Windows PowerShell set variables like this: `$env:CG_PAGES=1; $env:CG_HEADLESS=0; python -m src.scraper`.
+
+## Run Airflow
+
+Apache Airflow runs on **Linux, macOS or WSL** (not natively on Windows). Install it with its
+official constraints file, then the project requirements:
 
 ```bash
-make airflow            # airflow standalone with AIRFLOW__CORE__DAGS_FOLDER=./dags
-# UI: http://localhost:8080 -> DAG "coingecko_market_pipeline" -> Trigger
+pip install "apache-airflow==3.3.2" \
+  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")').txt"
+pip install -r requirements.txt
+
+export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+airflow standalone
 ```
 
-The DAG runs once a day (`@daily`); every task logs rows in/out and paths, and the final
-`report` task prints a database summary that proves the run landed. Each run is also stored in
-the `pipeline_runs` table and its checks in `quality_results`.
+(`make install` and `make airflow` do the same.)
 
-### Kafka (optional)
+Open http://localhost:8080 — user `admin`, the password is printed in the terminal and saved in
+`~/airflow/simple_auth_manager_passwords.json.generated`. Open the DAG
+**`coingecko_market_pipeline`** and press **Trigger**. The five tasks turn green in about
+3 minutes; the log of the `report` task shows the database summary.
+
+To check the DAG without starting the web server:
 
 ```bash
-make kafka-up           # docker compose: Kafka (KRaft) + Kafka UI on http://localhost:8085
-python -m src.streaming.admin                       # create topics
-make produce            # publish a snapshot (key = coin slug)
-make consume            # consumer group -> validate -> SQLite, bad messages -> DLQ
+airflow dags list | grep coingecko
+airflow dags test coingecko_market_pipeline     # runs all tasks once in the terminal
 ```
 
-### Analytics and dashboard
+## Proof that the pipeline ran
 
-```bash
-make analytics          # docs/charts/*.png + docs/charts/summary.md
-make dashboard          # Streamlit on http://localhost:8501
-sqlite3 -header -column data/output.db < sql/queries.sql
+| What | Where |
+|---|---|
+| **Automatic daily run on 2026-12-11** (scheduler, all 5 tasks succeeded) | [`docs/airflow_logs/2026-12-11_scheduled_run/`](docs/airflow_logs/2026-12-11_scheduled_run/) — one log per task |
+| Run on 2026-11-26: `scrape` failed twice (browser timeout), **retry succeeded** | [`docs/airflow_logs/2026-11-26_scheduled_run/`](docs/airflow_logs/2026-11-26_scheduled_run/), screenshots below |
+| Full `airflow dags test` run on 2026-12-10 | [`docs/airflow_logs/dag_test_2026-12-10.log`](docs/airflow_logs/dag_test_2026-12-10.log) |
+| Every run is also recorded in the database | tables `pipeline_runs` and `quality_results` (`SELECT * FROM v_run_history;`) |
+
+![Airflow DAG overview](docs/assets/airflow_2026-11-26_dag_overview.png)
+
+![scrape task: attempts 1 and 2 failed, attempt 3 succeeded](docs/assets/airflow_2026-11-26_scrape_retries.png)
+
+## Database
+
+File: `data/output.db`. Schema: [`sql/schema.sql`](sql/schema.sql), notes:
+[`sql/README_schema.md`](sql/README_schema.md).
+
+| Table | Content |
+|---|---|
+| `coins` | one row per coin: `id`, `slug` (unique), `name`, `symbol` |
+| `market_snapshots` | one row **per coin per day**: rank, price, 1h/24h/7d/30d change, volume, market cap, FDV. Primary key `(coin_id, snapshot_date)`, `CHECK (price > 0)` |
+| `pipeline_runs`, `quality_results` | audit of every run and its data-quality checks |
+| `categories`, `category_snapshots`, `coin_categories` | for the optional categories scraper (empty, see limitations) |
+
+Loading uses `INSERT … ON CONFLICT(coin_id, snapshot_date) DO UPDATE`, so running the same day
+twice updates the rows instead of duplicating them. A second scrape on the same day replaces
+that day's set of coins. SQL views (`sql/views.sql`) add `v_latest_market`,
+`v_coin_daily_change` (window function `LAG`), `v_market_daily`, `v_run_history`.
+
+Current data: **3 daily snapshots** (2026-11-26, 2026-12-10, 2026-12-11), 300 coins each,
+900 rows.
+
+## Cleaning and validation
+
+* **Cleaning** (`src/cleaner.py`): strip and collapse whitespace in names, upper-case symbols,
+  lower-case slugs, convert text to numbers (`pd.to_numeric`, invalid → missing), timestamps to
+  UTC, drop rows without slug / price / rank, drop `price <= 0`, remove duplicate coins (keep the
+  best rank), add `snapshot_date`.
+* **Validation** (`src/quality.py`): hard rules stop the run — fewer than 200 rows, duplicate
+  slug or rank, non-positive price. Soft rules only log a warning — rank gaps, zero volume,
+  missing market cap, 24h moves above 100 %.
+
+## Project structure
+
+```
+├── dags/coingecko_dag.py     Airflow DAG
+├── src/
+│   ├── scraper.py            Selenium scraper
+│   ├── cleaner.py            pandas cleaning
+│   ├── quality.py            data-quality gate
+│   ├── loader.py             SQLite loading (upsert)
+│   ├── pipeline.py           runs all steps without Airflow (python -m src.pipeline)
+│   ├── config.py             settings from CG_* environment variables (see .env.example)
+│   └── ...                   analytics.py, categories_scraper.py, streaming/ (optional parts)
+├── sql/                      schema.sql, views.sql, queries.sql
+├── data/                     raw/ and clean/ CSV files, output.db
+├── tests/                    pytest tests (no network needed)
+└── docs/                     report, slides, Airflow logs and screenshots, charts, architecture
 ```
 
-## Expected output
+## Additional parts (beyond the assignment)
 
-* `data/raw/YYYY-MM-DD.csv` – 300 raw rows per day
-* `data/clean/YYYY-MM-DD.csv` – cleaned, typed rows (≥ 200 required, 300 in practice)
-* `data/output.db` – SQLite database, one row per coin per day in `market_snapshots`
-
-Current database: snapshots for **2026-11-26** and **2026-12-10**, 300 coins each
-(600 rows, 314 distinct coins).
-
-```sql
-SELECT snapshot_date, rank, name, symbol, price, market_cap
-FROM v_latest_market ORDER BY rank LIMIT 5;
-```
-
-| rank | coin | symbol | price, USD | market cap, USD |
-|---:|---|---|---:|---:|
-| 1 | Bitcoin | BTC | 48 530 | 976 B |
-| 2 | Ethereum | ETH | 1 484 | 181 B |
-| 3 | Tether | USDT | 1.00 | 172 B |
-| 4 | USDC | USDC | 1.00 | 70 B |
-| 5 | BNB | BNB | 450 | 59 B |
-
-## Key design decisions
-
-* **Idempotency.** Re-running a day replaces that day's snapshot instead of duplicating it
-  (`PRIMARY KEY (coin_id, snapshot_date)` + `ON CONFLICT DO UPDATE`). This makes Airflow retries
-  and Kafka redeliveries safe.
-* **Quality gate before loading.** Bad data never reaches the database: hard rules stop the run,
-  soft rules are logged and stored in `quality_results`.
-* **Machine-readable values.** Numbers are read from the cells' `data-sort` attributes, not from
-  formatted text like `$1.2B`, so no locale/unit parsing is needed.
-* **One config, many entry points.** CLI, Airflow, Kafka and the dashboard share `src/config.py`.
-
-Details: [`docs/architecture.md`](docs/architecture.md), decision records in [`docs/adr/`](docs/adr/),
-schema notes in [`sql/README_schema.md`](sql/README_schema.md), Kafka in [`docs/kafka.md`](docs/kafka.md),
-developer setup in [`docs/dev-setup.md`](docs/dev-setup.md).
+* **Tests**: `python -m pytest -q` — cleaning, validation, loading, the whole pipeline and the DAG
+  structure; they use temporary databases and do not touch the real data or the internet.
+* **Analytics**: `python -m src.analytics` builds 8 charts in [`docs/charts/`](docs/charts/);
+  [`sql/queries.sql`](sql/queries.sql) has 10 analytical queries.
+* **Dashboard**: `streamlit run app/dashboard.py` → http://localhost:8501.
+* **Kafka streaming prototype**: [`src/streaming/`](src/streaming/), see [`docs/kafka.md`](docs/kafka.md).
+* **CI**: GitHub Actions runs lint, type checks and tests on every push.
 
 ## Limitations
 
-* The categories page of CoinGecko keeps headless Chrome on the Cloudflare check, so
-  `src/categories_scraper.py` is implemented but produces data only in a visible browser
-  (`CG_HEADLESS=0`). The pipeline does not depend on it.
-* The Kafka layer is covered by unit tests with in-memory fakes; a live run needs Docker.
-* SQLite is a single-writer database – fine for one daily batch; at scale the same schema would
-  move to PostgreSQL.
+* The CoinGecko **categories** page keeps headless Chrome on the Cloudflare check, so
+  `src/categories_scraper.py` is implemented but not part of the DAG, and the category tables are
+  empty.
+* The **Kafka** part is tested with in-memory fakes; a live run needs Docker (`docker compose up`).
+* Airflow itself does not run natively on Windows; the rest of the project does.

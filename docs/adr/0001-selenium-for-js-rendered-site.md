@@ -28,12 +28,12 @@ Use Selenium 4 with headless Chrome:
 - (+) Works on a page that only exists after JavaScript runs, and passes the Cloudflare JS check the same way a normal browser does.
 - (+) `data-sort` gives full-precision floats with no locale parsing.
 - (+) Raw CSVs make every day replayable without scraping again.
-- (−) Heavy: needs Chrome plus chromedriver on the worker, about 10–30 s per page, and a 10-minute `execution_timeout` on the Airflow task.
+- (−) Heavy: needs Chrome plus chromedriver on the worker, about 10–30 s per page, and a 20-minute `execution_timeout` on the Airflow task (raised from 10 minutes on 2026-12-11 so it exceeds the scraper's own retry budget).
 - (−) Brittle against DOM changes. Column positions are hard-coded in `COLS`, and the quality gate (≥ 200 rows, unique ranks) is the safety net that detects a silent layout change.
 - (−) Cloudflare could start serving an interactive challenge. That is out of scope: we do not bypass CAPTCHAs, and the run fails visibly.
 - 2026-12-10 hardening (same decision, more robust execution):
   - a `Browser` context manager that always quits Chrome and can restart a dead driver;
-  - `run_with_retry`: per-page retries with exponential backoff (`CG_MAX_RETRIES=3` attempts, 5 s → 10 s → …);
+  - `run_with_retry`: per-page retries with exponential backoff (first try + `CG_MAX_RETRIES=3` retries = 4 attempts, 5 s → 10 s → 20 s);
   - `scroll_to_bottom`, which scrolls one viewport at a time so lazily rendered rows hydrate;
   - `wait_for_stable_count`, which waits until the row count is unchanged 3 polls in a row;
   - `save_debug`, which writes a screenshot and the HTML to `data/debug/` on every failed attempt;
@@ -41,7 +41,7 @@ Use Selenium 4 with headless Chrome:
   - a page that fails all attempts is skipped; zero rows in total raises `RuntimeError`.
 
   Airflow `retries=2` is the outer retry layer.
-- The same helpers (`open_url`, `Browser`, `run_with_retry`) back `src/categories_scraper.py`. That scraper detects its column layout from the `<th>` text instead of fixed indexes.
+- The same helpers (`open_url`, `Browser`, `run_with_retry`) back `src/categories_scraper.py`. That scraper detects its column layout from the `<th>` text instead of fixed indexes. Cloudflare blocks `/en/categories` in headless Chrome, so it does not produce data today and is not part of the DAG.
 
 ## Alternatives considered
 

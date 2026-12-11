@@ -92,6 +92,13 @@ bridge. `pipeline_runs` and `quality_results` are the operational/audit side.
 
 - **Primary keys on (entity, snapshot_date)** - the basis of idempotency; the
   loader uses `INSERT ... ON CONFLICT DO UPDATE` (upsert) on them.
+  `loader.run()` (CLI and Airflow path) also loads with `replace_day=True`: a
+  clean CSV is a complete day, so after the upsert the rows of that
+  `snapshot_date` whose coin is not in the file are deleted, in the same
+  transaction. A same-day re-scrape therefore leaves exactly the new 300 coins
+  (a coin that dropped out of the top 300 is removed), still without
+  duplicates. The Kafka consumer keeps the default `replace_day=False`,
+  because it loads one day in several micro-batches.
 - **UNIQUE slug** - lets the loader upsert dimensions by slug, so a renamed
   coin updates its row and keeps its `id` (history stays attached).
 - **Foreign keys** - a snapshot cannot point to a non-existent coin; a bridge
