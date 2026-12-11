@@ -1,0 +1,15 @@
+# Apache Airflow (optional; runs the DAG in dags/). Linux, macOS or WSL only:
+# Airflow does not run natively on Windows.
+#
+# Airflow MUST be installed with its official constraints file for YOUR Python
+# version (3.12 / 3.13 / 3.14), otherwise pip resolves hundreds of transitive
+# dependencies to untested versions. Install it FIRST, then the rest:
+#
+#   PY="$(python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
+#   pip install -r requirements-airflow.txt \
+#     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-${PY}.txt"
+#   pip install -r requirements-dev.txt        # or: -r requirements.txt
+#
+# `make install` does exactly this (and fails clearly if no constraints file
+# exists for your Python version).
+apache-airflow==3.3.2

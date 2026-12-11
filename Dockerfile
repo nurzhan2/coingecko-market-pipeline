@@ -26,12 +26,13 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
-COPY requirements.txt .
+COPY requirements.txt requirements-airflow.txt ./
 
 # Airflow first, with its official constraints; then the remaining pins.
+# (AIRFLOW_VERSION must match the pin in requirements-airflow.txt.)
 RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --upgrade pip \
- && /opt/venv/bin/pip install "apache-airflow==${AIRFLOW_VERSION}" \
+ && /opt/venv/bin/pip install -r requirements-airflow.txt \
       --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt" \
  && /opt/venv/bin/pip install -r requirements.txt
 

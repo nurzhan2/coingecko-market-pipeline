@@ -15,12 +15,18 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Private :: Do Not Upload",
 ]
-# Runtime dependencies are pinned in requirements.txt (Airflow must be installed
-# with its constraints file, which pip metadata cannot express).
-dynamic = ["dependencies"]
+# Dependencies live in the requirements files (single source of truth):
+#   requirements.txt           core: pipeline, tests, dashboard (any OS, no Airflow)
+#   requirements-airflow.txt   Airflow - install with its constraints file (see header)
+#   requirements-streaming.txt optional Kafka client
+#   requirements-dev.txt       core + lint/type/coverage tools
+# Airflow is deliberately NOT a package dependency: it must be installed with
+# its constraints file, which pip metadata cannot express.
+dynamic = ["dependencies", "optional-dependencies"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
+optional-dependencies.streaming = { file = ["requirements-streaming.txt"] }
 
 [tool.setuptools.packages.find]
 include = ["src*"]

@@ -1,22 +1,18 @@
-# Pinned direct runtime dependencies (versions taken from the project venv).
+# Core runtime + test dependencies: everything EXCEPT Apache Airflow.
 #
-# Apache Airflow must be installed with its official constraints file, which
-# pins Airflow's own (large) transitive dependency tree to a tested set.
-# Install Airflow FIRST, then the rest of this file:
+# Works on Windows, macOS and Linux with CPython 3.12 - 3.14:
 #
-#   AIRFLOW_VERSION=3.3.2
-#   PYTHON_VERSION="$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
-#   pip install "apache-airflow==${AIRFLOW_VERSION}" \
-#     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
-#   pip install -r requirements.txt
+#   python -m venv venv
+#   venv/bin/pip install -r requirements.txt        # Windows: venv\Scripts\pip ...
+#   python -m pytest -q                              # tests/test_dag.py is skipped without Airflow
+#   python -m src.pipeline --skip-scrape             # offline run on data/raw/*.csv
 #
-# (`make install` does exactly this.) Installing this file together with
-# `--constraint` in one command can fail, because the constraints file may pin
-# pandas/numpy/selenium to different versions than the ones used here.
-
-# --- orchestration -----------------------------------------------------------
-apache-airflow==3.3.2
-pendulum==3.2.0
+# Airflow (the DAG in dags/) is optional and Linux/macOS/WSL only (Airflow does
+# not run natively on Windows). It must be installed with its official
+# constraints file - see requirements-airflow.txt or run `make install`.
+#
+# Kafka (src/streaming) is optional too: requirements-streaming.txt. Its unit
+# tests use fakes, so confluent-kafka is not needed to run the test suite.
 
 # --- scraping ----------------------------------------------------------------
 selenium==4.51.0
@@ -30,9 +26,9 @@ pydantic-settings==2.15.0
 # --- analytics & charts ------------------------------------------------------
 matplotlib==3.11.2
 
-# --- streaming layer (src/streaming; also listed in requirements-streaming.txt) ---
-confluent-kafka==2.16.2
-
 # --- dashboard (app/dashboard.py) --------------------------------------------
 streamlit==1.68.0
 plotly==7.2.0
+
+# --- tests -------------------------------------------------------------------
+pytest==9.2.0

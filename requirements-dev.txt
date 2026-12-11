@@ -1,8 +1,9 @@
-# Development / CI tooling. Install Airflow first (see requirements.txt), then:
+# Development / CI tooling on top of the core dependencies:
 #   pip install -r requirements-dev.txt
+# For the Airflow DAG as well, install requirements-airflow.txt (with its
+# constraints file) FIRST - see that file or run `make install`.
 -r requirements.txt
 
-pytest==9.2.0
 pytest-cov==7.1.0
 coverage==7.18.0
 ruff==0.17.6

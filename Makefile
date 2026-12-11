@@ -10,15 +10,17 @@ PIP             ?= $(PYTHON) -m pip
 SYSTEM_PYTHON   ?= python3
 AIRFLOW_VERSION ?= 3.3.2
 # Python minor version used to pick the matching Airflow constraints file.
-PY_FOR_VERSION  := $(if $(wildcard $(PYTHON)),$(PYTHON),$(SYSTEM_PYTHON))
-PY_MINOR        := $(shell $(PY_FOR_VERSION) -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")' 2>/dev/null)
+# Recursive (=) on purpose: evaluated when a recipe runs, i.e. AFTER `venv`
+# has created $(PYTHON), so the version always matches the venv interpreter.
+PY_FOR_VERSION   = $(if $(wildcard $(PYTHON)),$(PYTHON),$(SYSTEM_PYTHON))
+PY_MINOR         = $(shell $(PY_FOR_VERSION) -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")' 2>/dev/null)
 AIRFLOW_CONSTRAINTS ?= https://raw.githubusercontent.com/apache/airflow/constraints-$(AIRFLOW_VERSION)/constraints-$(PY_MINOR).txt
 COMPOSE         ?= docker compose
 COMPOSE_FILE    ?= docker-compose.yml
 
 export PYTHONPATH := $(CURDIR)
 
-.PHONY: help venv install lint format typecheck test cov run run-offline analytics \
+.PHONY: help venv install install-core check-constraints lint format typecheck test cov run run-offline analytics \
         dashboard airflow kafka-up kafka-down produce consume clean
 
 help: ## Show this help
@@ -31,9 +33,24 @@ venv: ## Create the virtualenv in ./venv (if missing)
 	@test -x $(PYTHON) || $(SYSTEM_PYTHON) -m venv $(VENV)
 	@$(PIP) install --quiet --upgrade pip
 
-install: venv ## Install Airflow (with constraints) + runtime and dev dependencies
+install: check-constraints ## Full install: Airflow (constraints for this Python) + core + dev tools (Linux/macOS/WSL)
 	$(PIP) install "apache-airflow==$(AIRFLOW_VERSION)" --constraint "$(AIRFLOW_CONSTRAINTS)"
 	$(PIP) install -r requirements-dev.txt
+
+install-core: venv ## Everything except Airflow: pipeline, tests, dashboard, dev tools (any OS)
+	$(PIP) install -r requirements-dev.txt
+
+check-constraints: venv
+	@test -n "$(PY_MINOR)" || { echo "ERROR: could not run $(PY_FOR_VERSION) to detect the Python version." >&2; exit 1; }
+	@echo "Python $(PY_MINOR): using Airflow constraints $(AIRFLOW_CONSTRAINTS)"
+	@curl -fsSL -o /dev/null "$(AIRFLOW_CONSTRAINTS)" || { \
+	    echo "" >&2; \
+	    echo "ERROR: Airflow $(AIRFLOW_VERSION) has no constraints file for Python $(PY_MINOR)" >&2; \
+	    echo "       (or it could not be downloaded): $(AIRFLOW_CONSTRAINTS)" >&2; \
+	    echo "       Use a Python version Airflow $(AIRFLOW_VERSION) supports, e.g." >&2; \
+	    echo "         rm -rf $(VENV) && make install SYSTEM_PYTHON=python3.12" >&2; \
+	    echo "       or install everything except Airflow with: make install-core" >&2; \
+	    exit 1; }
 
 lint: ## Lint with ruff (check + format --check)
 	$(PYTHON) -m ruff check .

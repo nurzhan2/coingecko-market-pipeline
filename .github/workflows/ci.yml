@@ -57,20 +57,31 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-airflow.txt
             requirements-dev.txt
 
       - name: Install Airflow (with official constraints)
         run: |
           python -m pip install --upgrade pip
-          pip install "apache-airflow==${AIRFLOW_VERSION}" \
+          pip install -r requirements-airflow.txt \
             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${{ matrix.python-version }}.txt"
 
       - name: Install project + dev dependencies
-        run: pip install -r requirements-dev.txt
+        run: |
+          pip install -r requirements-dev.txt
+          pip check
 
       - name: mypy
-        continue-on-error: true   # tighten once the codebase is type-clean
         run: mypy src
+
+      - name: DAG import check
+        # Airflow 3 `dags list` reads the metadata DB; `--local` parses ./dags directly.
+        run: |
+          airflow db migrate
+          airflow dags list --local -o plain | tee dags.txt
+          grep -q coingecko_market_pipeline dags.txt
+          airflow dags list-import-errors --local -o plain | tee import-errors.txt
+          grep -q "No data found" import-errors.txt
 
       - name: pytest (with coverage)
         run: |
@@ -88,3 +99,34 @@ jobs:
             coverage.xml
             pytest-report.xml
           if-no-files-found: ignore
+
+  core:
+    # Proves the project installs and its tests pass WITHOUT Airflow on Windows
+    # (tests/test_dag.py is skipped when Airflow is not installed).
+    name: Core without Airflow (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+        python-version: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install core dependencies (no Airflow)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: pytest
+        run: python -m pytest -q
+
+      - name: Offline pipeline smoke run
+        run: python -m src.pipeline --skip-scrape --raw data/raw/2026-12-10.csv --db "${{ runner.temp }}/ci.db"

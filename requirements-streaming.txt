@@ -1,6 +1,8 @@
-# Streaming layer (Kafka). Install on top of requirements.txt:
-#   pip install -r requirements-streaming.txt
-# confluent-kafka wraps librdkafka (C); 2.16.2 ships a manylinux wheel for CPython 3.14,
-# so nothing is compiled from source.
+# Optional streaming layer (Kafka, src/streaming). Install on top of the core:
+#   pip install -r requirements.txt -r requirements-streaming.txt
+# The unit tests use fakes and do NOT need confluent-kafka.
+# confluent-kafka wraps librdkafka (C); 2.16.2 ships binary wheels for CPython
+# 3.12-3.14 on Linux, macOS and Windows, so nothing is compiled from source.
 confluent-kafka==2.16.2
-pydantic>=2.13,<3   # message schemas (src/streaming/schemas.py)
+# message schemas (src/streaming/schemas.py); already pinned in requirements.txt
+pydantic>=2.13,<3
