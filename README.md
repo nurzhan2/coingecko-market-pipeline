@@ -1,5 +1,7 @@
 # CoinGecko Market Pipeline
 
+[![CI](https://github.com/nurzhan2/coingecko-market-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/nurzhan2/coingecko-market-pipeline/actions/workflows/ci.yml)
+
 Final project for **Data Collection and Preparation** (KBTU) — Nurzhan Kalmurat, individual project.
 
 A data pipeline **from a website to a database**: it scrapes the JavaScript-rendered market
@@ -100,8 +102,9 @@ Apache Airflow runs on **Linux, macOS or WSL** (not natively on Windows). Instal
 official constraints file, then the project requirements:
 
 ```bash
-pip install "apache-airflow==3.3.2" \
-  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")').txt"
+PY=$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+pip install -r requirements-airflow.txt \
+  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-${PY}.txt"
 pip install -r requirements.txt
 
 export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
@@ -109,7 +112,7 @@ export AIRFLOW__CORE__LOAD_EXAMPLES=False
 airflow standalone
 ```
 
-(`make install` and `make airflow` do the same.)
+(`make install` and `make airflow` do the same. Without `make`: the commands above.)
 
 Open http://localhost:8080 — user `admin`, the password is printed in the terminal and saved in
 `~/airflow/simple_auth_manager_passwords.json.generated`. Open the DAG
@@ -119,8 +122,10 @@ Open http://localhost:8080 — user `admin`, the password is printed in the term
 To check the DAG without starting the web server:
 
 ```bash
-airflow dags list | grep coingecko
-airflow dags test coingecko_market_pipeline     # runs all tasks once in the terminal
+airflow db migrate                               # once, creates Airflow's metadata database
+airflow dags list --local | grep coingecko       # the DAG is found
+airflow dags list-import-errors --local          # "No data found" = no errors
+airflow dags test coingecko_market_pipeline      # runs all 5 tasks once in the terminal (needs Chrome + internet)
 ```
 
 ## Proof that the pipeline ran
