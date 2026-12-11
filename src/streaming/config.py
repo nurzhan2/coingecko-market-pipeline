@@ -10,7 +10,7 @@ Environment variables (all optional, defaults suit ``docker compose up`` on loca
     KAFKA_RAW_TOPIC           coingecko.market.raw
     KAFKA_DLQ_TOPIC           coingecko.market.dlq
     KAFKA_GROUP_ID            sqlite-loader
-    KAFKA_BATCH_SIZE          500                 messages per micro-batch
+    KAFKA_BATCH_SIZE          100 (CG_KAFKA__BATCH_SIZE)  messages per micro-batch
     KAFKA_BATCH_TIMEOUT_S     5.0                 max seconds to wait for a batch to fill
     KAFKA_FLUSH_TIMEOUT_S     30.0                max seconds producer.flush() may block
 """

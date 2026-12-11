@@ -126,9 +126,9 @@ class ScraperConfig:
     headless: bool = True  # CG_HEADLESS       0/false shows the browser window
     page_load_timeout: int = 30  # CG_PAGE_LOAD_TIMEOUT  seconds for driver.get()
     wait_timeout: int = 30  # CG_WAIT_TIMEOUT   seconds to wait for Cloudflare / rows
-    max_retries: int = 3  # CG_MAX_RETRIES    attempts per page
+    max_retries: int = 3  # attempts per page = CG_MAX_RETRIES (retries) + 1
     backoff_base: float = 5.0  # CG_BACKOFF        first retry delay; doubles each time
-    page_delay: float = 2.0  # CG_PAGE_DELAY     polite pause between pages
+    page_delay: float = 2.0  # CG_SLEEP_BETWEEN_PAGES_S  polite pause between pages
 
     @classmethod
     def from_env(cls):
