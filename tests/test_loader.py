@@ -35,6 +35,30 @@ def test_load_is_idempotent(db, make_clean):
     assert counts(db) == (25, 25)
 
 
+def test_rescrape_same_day_replaces_the_day(db, make_clean):
+    """A second scrape of the same day with a different top-N keeps only the new set."""
+    first = make_clean(5)
+    second = make_clean(6).iloc[1:]  # coin #1 dropped out, coin #6 came in
+    loader.load(first, db, replace_day=True)
+    loader.load(second, db, replace_day=True)
+    slugs = {
+        r[0]
+        for r in db.execute(
+            "SELECT c.slug FROM market_snapshots s JOIN coins c ON c.id = s.coin_id"
+        )
+    }
+    assert slugs == set(second["slug"])
+    assert counts(db) == (6, 5)  # the coin stays in `coins`, only its snapshot row goes
+
+
+def test_default_load_keeps_other_rows_of_the_day(db, make_clean):
+    """Micro-batches (Kafka consumer) must not delete each other's rows."""
+    rows = make_clean(6)
+    loader.load(rows.iloc[:3], db)
+    loader.load(rows.iloc[3:], db)
+    assert counts(db) == (6, 6)
+
+
 def test_new_snapshot_date_adds_rows(db, make_clean):
     day1 = make_clean(5)
     day2 = day1.assign(snapshot_date="2026-11-27", scraped_at="2026-11-27 16:00:00+00:00")

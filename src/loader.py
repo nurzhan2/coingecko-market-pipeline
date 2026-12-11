@@ -289,15 +289,35 @@ def init_db(conn):
 # ---------------------------------------------------------------- coins
 
 
-def load(df, conn):
+def load(df, conn, replace_day=False):
     """Upsert a clean coins snapshot: ``coins`` by slug, ``market_snapshots``
-    by (coin_id, snapshot_date). One transaction. Returns the number of rows."""
+    by (coin_id, snapshot_date). One transaction. Returns the number of rows.
+
+    ``replace_day=True`` is for a COMPLETE daily snapshot (the CSV/Airflow path):
+    rows of the same snapshot_date whose coin is not in ``df`` are deleted, so a
+    re-scrape on the same day leaves exactly the new top-N (a coin that dropped
+    out of the top 300 does not linger). The Kafka consumer loads a day in
+    several micro-batches and therefore keeps the default ``False``.
+    """
     coins = _records(df, ["slug", "name", "symbol"])
     snaps = _records(df, ["slug", "snapshot_date", "scraped_at", *SNAP_COLS])
 
     with conn:  # commit on success, rollback on error
         conn.executemany(COIN_UPSERT, coins)  # coins first: snapshots look up their id
         conn.executemany(SNAPSHOT_UPSERT, snaps)
+        if replace_day:
+            for day, slugs in df.groupby(df["snapshot_date"].astype(str))["slug"]:
+                keep = list(slugs.astype(str))
+                marks = ",".join("?" * len(keep))
+                removed = conn.execute(
+                    "DELETE FROM market_snapshots WHERE snapshot_date = ? AND coin_id NOT IN "
+                    f"(SELECT id FROM coins WHERE slug IN ({marks}))",
+                    [day, *keep],
+                ).rowcount
+                if removed:
+                    log.info(
+                        "replaced day %s: removed %d coins no longer in the snapshot", day, removed
+                    )
     return len(snaps)
 
 
@@ -307,7 +327,7 @@ def run(clean_path, db_path=DB_PATH):
     conn = connect(db_path)
     try:
         init_db(conn)
-        loaded = load(df, conn)
+        loaded = load(df, conn, replace_day=True)  # a clean CSV is a full daily snapshot
         total = conn.execute("SELECT COUNT(*) FROM market_snapshots").fetchone()[0]
         log.info("loaded %d rows, market_snapshots total: %d", loaded, total)
         return loaded
